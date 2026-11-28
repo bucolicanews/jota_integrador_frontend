@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -8,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Loader2, BadgeDollarSign, Undo2, XCircle, History, Link2, Copy } from 'lucide-react';
+import { Loader2, BadgeDollarSign, Undo2, XCircle, History, Link2, Copy, FileStack } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   obterContaReceber,
@@ -47,6 +48,7 @@ interface DetalheContaReceberDialogProps {
 }
 
 export default function DetalheContaReceberDialog({ empresaId, contaId, contasCaixaBanco, open, onOpenChange, onMudou }: DetalheContaReceberDialogProps) {
+  const navigate = useNavigate();
   const [conta, setConta] = useState<any | null>(null);
   const [carregando, setCarregando] = useState(false);
 
@@ -189,6 +191,16 @@ export default function DetalheContaReceberDialog({ empresaId, contaId, contasCa
     }
   }
 
+  function aoGerarNota() {
+    if (!conta || !contaId) return;
+    const parametros = new URLSearchParams({
+      contaReceberId: contaId,
+      clienteNome: conta.clienteNome ?? '',
+      valorServico: String(conta.valorTotal ?? ''),
+    });
+    navigate(`/nfse-emitidas?${parametros.toString()}`);
+  }
+
   const progresso = conta && conta.valorTotal > 0 ? Math.round((conta.valorRecebido / conta.valorTotal) * 100) : 0;
 
   return (
@@ -279,6 +291,20 @@ export default function DetalheContaReceberDialog({ empresaId, contaId, contasCa
                     ))}
                   </TableBody>
                 </Table>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {conta.notaFiscalEmitidaId ? (
+                  <Badge variant="secondary" className="gap-1">
+                    <FileStack className="h-3 w-3" /> NFS-e já gerada
+                  </Badge>
+                ) : (
+                  conta.status !== 'cancelada' && (
+                    <Button variant="outline" size="sm" onClick={aoGerarNota}>
+                      <FileStack className="mr-2 h-4 w-4" /> Gerar nota (NFS-e)
+                    </Button>
+                  )
+                )}
               </div>
 
               {conta.status !== 'cancelada' && (

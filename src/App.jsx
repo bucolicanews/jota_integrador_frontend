@@ -33,6 +33,7 @@ const Conciliacao = lazy(() => import('./pages/Conciliacao'));
 const Painel = lazy(() => import('./pages/Painel'));
 const ContasAPagar = lazy(() => import('./pages/ContasAPagar'));
 const ContasAReceber = lazy(() => import('./pages/ContasAReceber'));
+const NfseEmitidas = lazy(() => import('./pages/NfseEmitidas'));
 const Clientes = lazy(() => import('./pages/Clientes'));
 const Fornecedores = lazy(() => import('./pages/Fornecedores'));
 const Historicos = lazy(() => import('./pages/Historicos'));
@@ -284,6 +285,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <ContasAReceber />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/nfse-emitidas"
+          element={
+            <RotaProtegida>
+              <NfseEmitidas />
             </RotaProtegida>
           }
         />

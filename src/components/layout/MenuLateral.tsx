@@ -99,6 +99,7 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal', recurso: 'ccmei' },
       { nome: 'Notas Fiscais', caminho: '/notas-fiscais', icone: FileStack, recurso: 'notas_fiscais' },
       { nome: 'Notas de Serviço', caminho: '/notas-servico', icone: FileStack, recurso: 'notas_servico' },
+      { nome: 'Emissão de NFS-e', caminho: '/nfse-emitidas', icone: FileStack, recurso: 'nfse_emissao' },
       { nome: 'Apuração Tributária', caminho: '/apuracao-tributaria', icone: Scale, recurso: 'notas_fiscais' },
     ],
   },

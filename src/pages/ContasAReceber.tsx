@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Loader2, PlusCircle, HandCoins } from 'lucide-react';
+import { AlertTriangle, FileStack, Loader2, PlusCircle, HandCoins } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -131,6 +131,11 @@ export default function ContasAReceber() {
                               {c.temLancamentoAtivo === false && (
                                 <Badge variant="destructive" className="gap-1">
                                   <AlertTriangle className="h-3 w-3" /> Sem lançamento
+                                </Badge>
+                              )}
+                              {c.notaFiscalEmitidaId && (
+                                <Badge variant="secondary" className="gap-1">
+                                  <FileStack className="h-3 w-3" /> NFS-e
                                 </Badge>
                               )}
                             </div>

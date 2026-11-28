@@ -17,3 +17,6 @@ export const listarRecebimentosDaParcela = (empresaId, parcelaId) => api.get(`${
 export const estornarRecebimento = (empresaId, recebimentoId, motivo) => api.post(`${base(empresaId)}/recebimentos/${recebimentoId}/estornar`, { motivo });
 
 export const relancarLancamentoContaReceber = (empresaId, id) => api.post(`${base(empresaId)}/${id}/relancar`);
+
+export const vincularNotaFiscalEmitida = (empresaId, id, notaFiscalEmitidaId) =>
+  api.post(`${base(empresaId)}/${id}/vincular-nfse`, { notaFiscalEmitidaId });
