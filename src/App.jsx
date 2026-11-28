@@ -18,6 +18,7 @@ const ContabilHonorarios = lazy(() => import('./paginas/contabil-honorarios'));
 const ContabilCreditos = lazy(() => import('./paginas/contabil-creditos'));
 const ContabilEmpresaCaixaPostal = lazy(() => import('./paginas/contabil-empresa-caixa-postal'));
 const ContabilAuditoria = lazy(() => import('./paginas/contabil-auditoria'));
+const ContabilConsultaCnpj = lazy(() => import('./paginas/contabil-consulta-cnpj'));
 const ContabilConfiguracoesFiscais = lazy(() => import('./paginas/contabil-configuracoes-fiscais'));
 const ContabilAdminContadores = lazy(() => import('./paginas/contabil-admin-contadores'));
 const ContabilAdminEmpresas = lazy(() => import('./paginas/contabil-admin-empresas'));
@@ -203,6 +204,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <ContabilAuditoria />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/contabil/consulta-cnpj"
+          element={
+            <RotaProtegida>
+              <ContabilConsultaCnpj />
             </RotaProtegida>
           }
         />
