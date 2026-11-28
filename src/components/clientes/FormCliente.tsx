@@ -50,7 +50,7 @@ interface DadosFormulario {
 interface FormClienteProps {
   empresaId: string;
   clienteInicial?: Cliente | null;
-  onSaveComplete: () => void;
+  onSaveComplete: (clienteSalvo?: Cliente) => void;
 }
 
 export default function FormCliente({ empresaId, clienteInicial, onSaveComplete }: FormClienteProps) {
@@ -140,11 +140,13 @@ export default function FormCliente({ empresaId, clienteInicial, onSaveComplete 
     try {
       if (isEditing) {
         await atualizarCliente(empresaId, clienteInicial.id, payload);
+        showSuccess('Cliente atualizado com sucesso.');
+        onSaveComplete({ ...clienteInicial, ...payload });
       } else {
-        await criarCliente(empresaId, payload);
+        const clienteCriado = await criarCliente(empresaId, payload);
+        showSuccess('Cliente criado com sucesso.');
+        onSaveComplete(clienteCriado);
       }
-      showSuccess(`Cliente ${isEditing ? 'atualizado' : 'criado'} com sucesso.`);
-      onSaveComplete();
     } catch (erro: any) {
       setErroGeral(erro.message ?? 'Não foi possível salvar o cliente');
     }

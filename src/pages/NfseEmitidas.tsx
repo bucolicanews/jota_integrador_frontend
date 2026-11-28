@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileStack, Loader2, PlusCircle, Printer, Send, XCircle } from 'lucide-react';
+import { FileStack, Loader2, Pencil, PlusCircle, Printer, Send, UserPlus, XCircle } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
+import FormCliente from '../components/clientes/FormCliente';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -22,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import {
   listarNfseEmitidas,
   criarRascunhoNfse,
+  editarRascunhoNfse,
   transmitirNfse,
   cancelarNfse,
   listarSeriesNfse,
@@ -191,6 +193,8 @@ export default function NfseEmitidas() {
   const [carregando, setCarregando] = useState(false);
 
   const [dialogFormAberto, setDialogFormAberto] = useState(Boolean(contaReceberId));
+  const [notaEmEdicaoId, setNotaEmEdicaoId] = useState<string | null>(null);
+  const [dialogNovoClienteAberto, setDialogNovoClienteAberto] = useState(false);
   const [salvandoForm, setSalvandoForm] = useState(false);
   const [form, setForm] = useState({
     serie: '',
@@ -266,9 +270,39 @@ export default function NfseEmitidas() {
     });
   }, [notas, apenasPendentes, filtroCompetencia, filtroNumero, filtroCliente]);
 
+  function abrirCriacao() {
+    setNotaEmEdicaoId(null);
+    setForm((f) => ({
+      ...f,
+      tomadorClienteId: '',
+      tomadorCnpj: '',
+      tomadorCpf: '',
+      tomadorNome: searchParams.get('clienteNome') ?? '',
+      valorServico: searchParams.get('valorServico') ?? '',
+      dataCompetencia: new Date().toISOString().slice(0, 10),
+    }));
+    setDialogFormAberto(true);
+  }
+
+  function abrirEdicao(nota: any) {
+    setNotaEmEdicaoId(nota.id);
+    setForm((f) => ({
+      ...f,
+      serie: nota.serie,
+      codigoTributacaoNacional: nota.codigoTributacaoNacional,
+      dataCompetencia: nota.dataCompetencia,
+      valorServico: String(nota.valorServico),
+      tomadorClienteId: nota.tomadorClienteId ?? '',
+      tomadorCnpj: nota.tomadorClienteId ? '' : nota.tomadorCnpj ?? '',
+      tomadorCpf: nota.tomadorClienteId ? '' : nota.tomadorCpf ?? '',
+      tomadorNome: nota.tomadorClienteId ? '' : nota.tomadorNome ?? '',
+    }));
+    setDialogFormAberto(true);
+  }
+
   async function aoSalvarRascunho() {
     if (!empresaId) return;
-    if (!form.serie || !form.codigoTributacaoNacional || !form.valorServico) {
+    if ((!notaEmEdicaoId && !form.serie) || !form.codigoTributacaoNacional || !form.valorServico) {
       showError('Preencha série, serviço fiscal e valor.');
       return;
     }
@@ -279,9 +313,25 @@ export default function NfseEmitidas() {
       return;
     }
 
-    let contaReceberIdFinal = contaReceberId;
     setSalvandoForm(true);
     try {
+      if (notaEmEdicaoId) {
+        await editarRascunhoNfse(empresaId, notaEmEdicaoId, {
+          codigoTributacaoNacional: form.codigoTributacaoNacional,
+          dataCompetencia: form.dataCompetencia,
+          valorServico: Number(form.valorServico),
+          tomadorClienteId: form.tomadorClienteId || undefined,
+          tomadorCnpj: form.tomadorClienteId ? null : form.tomadorCnpj || null,
+          tomadorCpf: form.tomadorClienteId ? null : form.tomadorCpf || null,
+          tomadorNome: form.tomadorClienteId ? null : form.tomadorNome || null,
+        });
+        showSuccess('Rascunho atualizado.');
+        setDialogFormAberto(false);
+        carregar();
+        return;
+      }
+
+      let contaReceberIdFinal = contaReceberId;
       if (!contaReceberIdFinal) {
         if (!form.contaPatrimonialId || !form.contaResultadoId || !form.primeiroVencimento) {
           showError('Preencha conta patrimonial, conta de receita e vencimento do lançamento financeiro.');
@@ -327,7 +377,7 @@ export default function NfseEmitidas() {
       setDialogFormAberto(false);
       carregar();
     } catch (erro: any) {
-      showError(erro.message ?? 'Não foi possível criar o rascunho');
+      showError(erro.message ?? 'Não foi possível salvar o rascunho');
     } finally {
       setSalvandoForm(false);
     }
@@ -409,7 +459,7 @@ export default function NfseEmitidas() {
         <h1 className="flex items-center text-2xl font-bold md:text-3xl">
           <FileStack className="mr-2 h-6 w-6" /> Emissão de NFS-e
         </h1>
-        <Button onClick={() => setDialogFormAberto(true)}>
+        <Button onClick={abrirCriacao}>
           <PlusCircle className="mr-2 h-4 w-4" /> Gerar nota
         </Button>
       </div>
@@ -480,6 +530,9 @@ export default function NfseEmitidas() {
                           <div className="flex justify-end gap-1">
                             {(n.situacao === 'rascunho' || n.situacao === 'falha_transmissao') && (
                               <>
+                                <Button size="sm" variant="outline" className="h-8" onClick={() => abrirEdicao(n)} title="Editar rascunho (antes de transmitir)">
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
                                 <Button size="sm" variant="outline" className="h-8" onClick={() => aoImprimir(n)} disabled={imprimindoId === n.id} title="Imprimir dados pra preenchimento manual">
                                   {imprimindoId === n.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                                 </Button>
@@ -508,22 +561,30 @@ export default function NfseEmitidas() {
       <Dialog open={dialogFormAberto} onOpenChange={setDialogFormAberto}>
         <DialogContent className="max-w-md md:max-w-[80%]">
           <DialogHeader>
-            <DialogTitle>Gerar nota (NFS-e)</DialogTitle>
-            <DialogDescription>Cria só o rascunho -- transmitir ao governo é uma ação separada, depois.</DialogDescription>
+            <DialogTitle>{notaEmEdicaoId ? 'Editar rascunho (NFS-e)' : 'Gerar nota (NFS-e)'}</DialogTitle>
+            <DialogDescription>
+              {notaEmEdicaoId
+                ? 'Só é possível editar antes de transmitir ao governo -- série e número não mudam.'
+                : 'Cria só o rascunho -- transmitir ao governo é uma ação separada, depois.'}
+            </DialogDescription>
           </DialogHeader>
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Série *</Label>
-                <select value={form.serie} onChange={(e) => setForm((f) => ({ ...f, serie: e.target.value }))} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
-                  <option value="">Selecione...</option>
-                  {series.map((s) => (
-                    <option key={s.id} value={s.serie}>
-                      {s.serie}
-                    </option>
-                  ))}
-                </select>
-                {series.length === 0 && <p className="text-xs text-destructive">Nenhuma série cadastrada ainda.</p>}
+                {notaEmEdicaoId ? (
+                  <Input value={form.serie} disabled />
+                ) : (
+                  <select value={form.serie} onChange={(e) => setForm((f) => ({ ...f, serie: e.target.value }))} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                    <option value="">Selecione...</option>
+                    {series.map((s) => (
+                      <option key={s.id} value={s.serie}>
+                        {s.serie}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {!notaEmEdicaoId && series.length === 0 && <p className="text-xs text-destructive">Nenhuma série cadastrada ainda.</p>}
               </div>
               <div className="space-y-1.5">
                 <Label>Serviço fiscal *</Label>
@@ -552,7 +613,12 @@ export default function NfseEmitidas() {
             </div>
 
             <div className="space-y-2 rounded-md border p-3">
-              <Label>Tomador</Label>
+              <div className="flex items-center justify-between">
+                <Label>Tomador</Label>
+                <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => setDialogNovoClienteAberto(true)}>
+                  <UserPlus className="h-3.5 w-3.5" /> Cadastrar tomador
+                </Button>
+              </div>
               <select
                 value={form.tomadorClienteId}
                 onChange={(e) => setForm((f) => ({ ...f, tomadorClienteId: e.target.value }))}
@@ -598,7 +664,7 @@ export default function NfseEmitidas() {
               )}
             </div>
 
-            {!contaReceberId && (
+            {!contaReceberId && !notaEmEdicaoId && (
               <div className="space-y-3 rounded-md border p-3">
                 <Label>Lançamento financeiro (gera a Conta a Receber)</Label>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -670,8 +736,27 @@ export default function NfseEmitidas() {
           </div>
           <Button className="w-full" onClick={aoSalvarRascunho} disabled={salvandoForm}>
             {salvandoForm && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Criar rascunho
+            {notaEmEdicaoId ? 'Salvar alterações' : 'Criar rascunho'}
           </Button>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialogNovoClienteAberto} onOpenChange={setDialogNovoClienteAberto}>
+        <DialogContent className="max-w-md md:max-w-[70%]">
+          <DialogHeader>
+            <DialogTitle>Cadastrar tomador</DialogTitle>
+            <DialogDescription>Salva em Clientes e já seleciona como tomador desta nota.</DialogDescription>
+          </DialogHeader>
+          <FormCliente
+            empresaId={empresaId}
+            onSaveComplete={(clienteSalvo) => {
+              setDialogNovoClienteAberto(false);
+              if (clienteSalvo) {
+                setClientes((prev) => [...prev, clienteSalvo]);
+                setForm((f) => ({ ...f, tomadorClienteId: clienteSalvo.id, tomadorCnpj: '', tomadorCpf: '', tomadorNome: '' }));
+              }
+            }}
+          />
         </DialogContent>
       </Dialog>
 

@@ -8,6 +8,8 @@ export const obterNfseEmitida = (empresaId, id) => api.get(`${base(empresaId)}/$
 
 export const criarRascunhoNfse = (empresaId, dados) => api.post(base(empresaId), dados);
 
+export const editarRascunhoNfse = (empresaId, id, dados) => api.patch(`${base(empresaId)}/${id}`, dados);
+
 export const transmitirNfse = (empresaId, id) => api.post(`${base(empresaId)}/${id}/transmitir`, {});
 
 export const cancelarNfse = (empresaId, id, codigoMotivo, motivo) =>
