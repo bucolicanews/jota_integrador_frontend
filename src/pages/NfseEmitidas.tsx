@@ -6,6 +6,7 @@ import FormCliente from '../components/clientes/FormCliente';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -223,7 +224,7 @@ export default function NfseEmitidas() {
   const [filtroCompetencia, setFiltroCompetencia] = useState('');
   const [filtroNumero, setFiltroNumero] = useState('');
   const [filtroCliente, setFiltroCliente] = useState('');
-  const [apenasPendentes, setApenasPendentes] = useState(false);
+  const [aba, setAba] = useState<'rascunho' | 'emitidas' | 'canceladas'>('rascunho');
 
   function carregar() {
     if (!empresaId) return;
@@ -260,15 +261,31 @@ export default function NfseEmitidas() {
     return clientes.find((c) => somenteDigitos(c.documento ?? '') === digitos) ?? null;
   }, [form.tomadorClienteId, form.tomadorCnpj, form.tomadorCpf, clientes]);
 
+  const SITUACOES_POR_ABA: Record<'rascunho' | 'emitidas' | 'canceladas', string[]> = {
+    rascunho: ['rascunho', 'falha_transmissao'],
+    emitidas: ['emitida'],
+    canceladas: ['cancelada', 'substituida', 'conciliada_externamente'],
+  };
+
   const notasFiltradas = useMemo(() => {
     return notas.filter((n) => {
-      if (apenasPendentes && n.situacao !== 'rascunho' && n.situacao !== 'falha_transmissao') return false;
+      if (!SITUACOES_POR_ABA[aba].includes(n.situacao)) return false;
       if (filtroCompetencia && !n.dataCompetencia?.startsWith(filtroCompetencia)) return false;
       if (filtroNumero && String(n.numeroDps) !== filtroNumero && !n.numeroNfse?.includes(filtroNumero)) return false;
       if (filtroCliente && !(n.tomadorNome ?? '').toLowerCase().includes(filtroCliente.toLowerCase())) return false;
       return true;
     });
-  }, [notas, apenasPendentes, filtroCompetencia, filtroNumero, filtroCliente]);
+  }, [notas, aba, filtroCompetencia, filtroNumero, filtroCliente]);
+
+  const contagemPorAba = useMemo(() => {
+    const contagem: Record<string, number> = { rascunho: 0, emitidas: 0, canceladas: 0 };
+    for (const n of notas) {
+      for (const chave of Object.keys(SITUACOES_POR_ABA) as Array<'rascunho' | 'emitidas' | 'canceladas'>) {
+        if (SITUACOES_POR_ABA[chave].includes(n.situacao)) contagem[chave]++;
+      }
+    }
+    return contagem;
+  }, [notas]);
 
   function abrirCriacao() {
     setNotaEmEdicaoId(null);
@@ -469,6 +486,14 @@ export default function NfseEmitidas() {
         enquanto o credenciamento não libera, use "Imprimir" pra orientar o preenchimento manual no Portal Nacional NFS-e.
       </p>
 
+      <Tabs value={aba} onValueChange={(v) => setAba(v as 'rascunho' | 'emitidas' | 'canceladas')} className="mb-4">
+        <TabsList>
+          <TabsTrigger value="rascunho">Rascunho ({contagemPorAba.rascunho})</TabsTrigger>
+          <TabsTrigger value="emitidas">Emitidas ({contagemPorAba.emitidas})</TabsTrigger>
+          <TabsTrigger value="canceladas">Canceladas ({contagemPorAba.canceladas})</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
       <div className="mb-4 flex flex-wrap items-end gap-2">
         <div>
           <Label className="text-xs">Competência</Label>
@@ -482,9 +507,6 @@ export default function NfseEmitidas() {
           <Label className="text-xs">Cliente</Label>
           <Input value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)} className="h-9 w-48" />
         </div>
-        <Button variant={apenasPendentes ? 'default' : 'outline'} size="sm" className="h-9" onClick={() => setApenasPendentes((v) => !v)}>
-          Só pendentes (rascunho/falha)
-        </Button>
       </div>
 
       <Card>
