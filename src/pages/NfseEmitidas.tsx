@@ -27,13 +27,17 @@ import {
   listarSeriesNfse,
   listarServicosFiscais,
 } from '../servicos/nfseEmitidas';
-import { vincularNotaFiscalEmitida } from '../servicos/contasAReceber';
+import { vincularNotaFiscalEmitida, criarContaReceber, buscarContaReceberPorNota } from '../servicos/contasAReceber';
+import { listarClientes } from '../servicos/clientes';
+import { listarPlanoContas } from '../servicos/planoContas';
+import { obterEmpresa } from '../servicos/empresas';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { showError, showSuccess } from '../utils/toast';
 
 const formatarMoeda = (valor: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor ?? 0);
 const formatarData = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR') : '—');
 const formatarCompetencia = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' }) : '—');
+const somenteDigitos = (valor: string) => (valor ?? '').replace(/\D/g, '');
 
 const ROTULO_SITUACAO: Record<string, { texto: string; variante: 'success' | 'warning' | 'secondary' | 'destructive' }> = {
   rascunho: { texto: 'Rascunho (pendente)', variante: 'warning' },
@@ -44,31 +48,132 @@ const ROTULO_SITUACAO: Record<string, { texto: string; variante: 'success' | 'wa
   conciliada_externamente: { texto: 'Conciliada (portal)', variante: 'secondary' },
 };
 
-function montarHtmlImpressao(nota: any): string {
-  const tomador = nota.tomadorNome || nota.tomadorCnpj || nota.tomadorCpf || '—';
+const ROTULO_REGIME_TRIBUTARIO: Record<string, string> = {
+  simples_nacional: 'Simples Nacional',
+  mei: 'MEI',
+  lucro_presumido: 'Lucro Presumido',
+  lucro_real: 'Lucro Real',
+  lucro_arbitrado: 'Lucro Arbitrado',
+};
+
+const ROTULO_REGIME_ESPECIAL: Record<string, string> = {
+  '0': 'Nenhum',
+  '1': 'Ato Cooperado (Cooperativa)',
+  '2': 'Estimativa',
+  '3': 'Microempresa Municipal',
+  '4': 'Notário ou Registrador',
+  '5': 'Profissional Autônomo',
+  '6': 'Sociedade de Profissionais',
+  '9': 'Outros',
+};
+
+const ROTULO_TRIB_ISSQN: Record<string, string> = {
+  '1': 'Operação tributável',
+  '2': 'Imunidade',
+  '3': 'Exportação de serviço',
+  '4': 'Não incidência',
+};
+
+const ROTULO_RET_ISSQN: Record<string, string> = {
+  '1': 'Não retido',
+  '2': 'Retido pelo tomador',
+  '3': 'Retido pelo intermediário',
+};
+
+function montarHtmlImpressao(nota: any, empresa: any, servicoFiscal: any, conta: any): string {
   const linha = (rotulo: string, valor: string) =>
-    `<tr><td style="padding:2mm;border-bottom:1px solid #ddd;font-size:9pt;color:#666;width:40%">${rotulo}</td><td style="padding:2mm;border-bottom:1px solid #ddd;font-size:10pt;font-weight:bold">${valor}</td></tr>`;
+    `<tr><td style="padding:1.5mm 2mm;border-bottom:1px solid #ddd;font-size:8.5pt;color:#666;width:42%">${rotulo}</td><td style="padding:1.5mm 2mm;border-bottom:1px solid #ddd;font-size:9.5pt;font-weight:bold">${valor || '—'}</td></tr>`;
+  const secao = (titulo: string, linhasHtml: string) =>
+    `<table style="width:100%;border-collapse:collapse;margin-bottom:4mm">
+      <tr><td colspan="2" style="padding:2mm 0;border-bottom:2px solid #000;font-size:10pt;font-weight:bold;text-transform:uppercase">${titulo}</td></tr>
+      ${linhasHtml}
+    </table>`;
+
+  const enderecoPrestador = [empresa?.inscricaoMunicipal ? `IM ${empresa.inscricaoMunicipal}` : null].filter(Boolean).join(' · ');
+  const dadosPrestador = secao(
+    'Prestador (empresa emissora)',
+    [
+      linha('Razão social', empresa?.razaoSocial),
+      linha('CNPJ', empresa?.cnpj),
+      linha('Inscrição Municipal', empresa?.inscricaoMunicipal),
+      linha('Código do município (IBGE)', empresa?.codigoMunicipio),
+      linha('Regime tributário', ROTULO_REGIME_TRIBUTARIO[empresa?.regimeTributario] ?? empresa?.regimeTributario),
+      linha('Regime especial de tributação', ROTULO_REGIME_ESPECIAL[empresa?.regimeEspecialTributacao] ?? empresa?.regimeEspecialTributacao),
+      enderecoPrestador ? linha('Observação', enderecoPrestador) : '',
+    ].join(''),
+  );
+
+  const enderecoTomador = [nota.tomadorEndereco, nota.tomadorNumero, nota.tomadorComplemento].filter(Boolean).join(', ');
+  const dadosTomador = secao(
+    'Tomador do serviço',
+    [
+      linha('Nome', nota.tomadorNome),
+      linha('CNPJ/CPF', nota.tomadorCnpj || nota.tomadorCpf),
+      linha('E-mail', nota.tomadorEmail),
+      linha('Endereço', enderecoTomador),
+      linha('Bairro', nota.tomadorBairro),
+      linha('Cidade/UF', [nota.tomadorCidade, nota.tomadorEstado].filter(Boolean).join(' - ')),
+      linha('CEP', nota.tomadorCep),
+    ].join(''),
+  );
+
+  const dadosServico = secao(
+    'Serviço prestado',
+    [
+      linha('Série / Número DPS', `${nota.serie} / ${nota.numeroDps}`),
+      linha('Competência', formatarCompetencia(nota.dataCompetencia)),
+      linha('Código de tributação nacional (cTribNac)', nota.codigoTributacaoNacional),
+      linha('Descrição do serviço', servicoFiscal?.descricao),
+      linha('Tributação do ISSQN', ROTULO_TRIB_ISSQN[servicoFiscal?.tribIssqn] ?? servicoFiscal?.tribIssqn),
+      linha('Retenção do ISSQN', ROTULO_RET_ISSQN[servicoFiscal?.tipoRetencaoIssqn] ?? servicoFiscal?.tipoRetencaoIssqn),
+      linha('Alíquota ISS (parametrizada/informada)', servicoFiscal ? `${servicoFiscal.aliquotaIss}%` : null),
+    ].join(''),
+  );
+
+  const dadosValores = secao(
+    'Valores',
+    [
+      linha('Valor do serviço', formatarMoeda(nota.valorServico)),
+      linha('ISS aproximado (calculado por nós -- confirmar cálculo no portal)', formatarMoeda(nota.valorIss)),
+      nota.errosTransmissao ? linha('Erro na última tentativa de transmissão', JSON.stringify(nota.errosTransmissao)) : '',
+    ].join(''),
+  );
+
+  let dadosPagamento = '';
+  if (conta) {
+    const totalParcelas = conta.parcelas?.length ?? 0;
+    const linhasParcelas = (conta.parcelas ?? [])
+      .map(
+        (p: any) =>
+          `<tr><td style="padding:1mm 2mm;border-bottom:1px solid #eee;font-size:8.5pt">${p.numeroParcela}</td><td style="padding:1mm 2mm;border-bottom:1px solid #eee;font-size:8.5pt">${formatarData(p.dataVencimento)}</td><td style="padding:1mm 2mm;border-bottom:1px solid #eee;font-size:8.5pt">${formatarMoeda(p.valorParcela)}</td><td style="padding:1mm 2mm;border-bottom:1px solid #eee;font-size:8.5pt">${p.status === 'paga' ? 'Pago' : p.status === 'cancelada' ? 'Cancelada' : 'Pendente'}</td></tr>`,
+      )
+      .join('');
+    dadosPagamento = `<table style="width:100%;border-collapse:collapse;margin-bottom:4mm">
+      <tr><td colspan="2" style="padding:2mm 0;border-bottom:2px solid #000;font-size:10pt;font-weight:bold;text-transform:uppercase">Lançamento / forma de pagamento (Contas a Receber)</td></tr>
+      <tr><td colspan="2">
+        ${linha('Descrição', conta.descricao)}
+        ${linha('Forma', totalParcelas > 1 ? `Parcelado em ${totalParcelas}x` : 'Pagamento único')}
+        ${linha('Status geral', conta.status === 'recebida' ? 'Totalmente recebido' : conta.status === 'parcial' ? 'Parcialmente recebido' : conta.status === 'cancelada' ? 'Cancelada' : 'Aberto (ainda não recebido)')}
+      </td></tr>
+      <tr><td colspan="2">
+        <table style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-top:2mm">
+          <tr style="background:#f0f0f0"><td style="padding:1mm 2mm">Parcela</td><td style="padding:1mm 2mm">Vencimento</td><td style="padding:1mm 2mm">Valor</td><td style="padding:1mm 2mm">Status</td></tr>
+          ${linhasParcelas}
+        </table>
+      </td></tr>
+    </table>`;
+  }
 
   return `<!DOCTYPE html><html><head><title>NFS-e pendente -- série ${nota.serie} nº ${nota.numeroDps}</title>
-    <style>@page { size: A4 portrait; margin: 12mm; } body { font-family: Arial, sans-serif; margin: 0; }
+    <style>@page { size: A4 portrait; margin: 12mm; } body { font-family: Arial, sans-serif; margin: 0; color: #111; }
       .cabecalho { text-align: center; border-bottom: 2px solid #000; padding-bottom: 3mm; margin-bottom: 5mm; }
-      .cabecalho h1 { font-size: 13pt; margin: 0 0 1mm; } .cabecalho p { font-size: 8pt; color: #666; margin: 0; }
-      table { width: 100%; border-collapse: collapse; }</style>
+      .cabecalho h1 { font-size: 13pt; margin: 0 0 1mm; } .cabecalho p { font-size: 8pt; color: #666; margin: 0; }</style>
     </head><body>
       <div class="cabecalho">
-        <h1>Dados para preenchimento manual no Portal Nacional NFS-e</h1>
+        <h1>Dados completos para preenchimento manual no Portal Nacional NFS-e</h1>
         <p>Nota ainda não transmitida pelo sistema (${ROTULO_SITUACAO[nota.situacao]?.texto ?? nota.situacao}) -- gerado em ${new Date().toLocaleString('pt-BR')}</p>
       </div>
-      <table>
-        ${linha('Série / Número DPS', `${nota.serie} / ${nota.numeroDps}`)}
-        ${linha('Competência', formatarCompetencia(nota.dataCompetencia))}
-        ${linha('Tomador', tomador)}
-        ${linha('CNPJ/CPF do tomador', nota.tomadorCnpj || nota.tomadorCpf || '—')}
-        ${linha('Código de tributação nacional (cTribNac)', nota.codigoTributacaoNacional)}
-        ${linha('Valor do serviço', formatarMoeda(nota.valorServico))}
-        ${linha('ISS aproximado (calculado por nós -- confirmar no portal)', formatarMoeda(nota.valorIss))}
-        ${nota.errosTransmissao ? linha('Erro na última tentativa de transmissão', JSON.stringify(nota.errosTransmissao)) : ''}
-      </table>
+      ${dadosPrestador}${dadosServico}${dadosTomador}${dadosValores}${dadosPagamento}
     </body></html>`;
 }
 
@@ -80,6 +185,9 @@ export default function NfseEmitidas() {
   const [notas, setNotas] = useState<any[]>([]);
   const [series, setSeries] = useState<any[]>([]);
   const [servicosFiscais, setServicosFiscais] = useState<any[]>([]);
+  const [clientes, setClientes] = useState<any[]>([]);
+  const [contasPlano, setContasPlano] = useState<any[]>([]);
+  const [empresaDados, setEmpresaDados] = useState<any>(null);
   const [carregando, setCarregando] = useState(false);
 
   const [dialogFormAberto, setDialogFormAberto] = useState(Boolean(contaReceberId));
@@ -89,9 +197,16 @@ export default function NfseEmitidas() {
     codigoTributacaoNacional: '',
     dataCompetencia: new Date().toISOString().slice(0, 10),
     valorServico: searchParams.get('valorServico') ?? '',
+    tomadorClienteId: '',
     tomadorCnpj: '',
     tomadorCpf: '',
     tomadorNome: searchParams.get('clienteNome') ?? '',
+    contaPatrimonialId: '',
+    contaResultadoId: '',
+    modoLancamento: 'unico' as 'unico' | 'parcelar' | 'repetir',
+    quantidadeParcelas: '2',
+    primeiroVencimento: new Date().toISOString().slice(0, 10),
+    intervaloDias: '30',
   });
 
   const [notaParaCancelar, setNotaParaCancelar] = useState<any | null>(null);
@@ -99,6 +214,7 @@ export default function NfseEmitidas() {
   const [motivoCancelar, setMotivoCancelar] = useState('');
   const [cancelando, setCancelando] = useState(false);
   const [transmitindoId, setTransmitindoId] = useState<string | null>(null);
+  const [imprimindoId, setImprimindoId] = useState<string | null>(null);
 
   const [filtroCompetencia, setFiltroCompetencia] = useState('');
   const [filtroNumero, setFiltroNumero] = useState('');
@@ -108,17 +224,37 @@ export default function NfseEmitidas() {
   function carregar() {
     if (!empresaId) return;
     setCarregando(true);
-    Promise.all([listarNfseEmitidas(empresaId), listarSeriesNfse(empresaId), listarServicosFiscais(empresaId)])
-      .then(([listaNotas, listaSeries, listaServicos]) => {
+    Promise.all([
+      listarNfseEmitidas(empresaId),
+      listarSeriesNfse(empresaId),
+      listarServicosFiscais(empresaId),
+      listarClientes(empresaId, true),
+      listarPlanoContas(empresaId),
+      obterEmpresa(empresaId),
+    ])
+      .then(([listaNotas, listaSeries, listaServicos, listaClientes, listaPlano, empresa]) => {
         setNotas(listaNotas);
         setSeries(listaSeries);
         setServicosFiscais(listaServicos);
+        setClientes(listaClientes);
+        setContasPlano(listaPlano);
+        setEmpresaDados(empresa);
         setForm((f) => ({ ...f, serie: f.serie || listaSeries[0]?.serie || '', codigoTributacaoNacional: f.codigoTributacaoNacional || listaServicos[0]?.codigoTributacaoNacional || '' }));
       })
       .catch((erro) => showError(erro.message))
       .finally(() => setCarregando(false));
   }
   useEffect(carregar, [empresaId]);
+
+  const contasPatrimoniais = useMemo(() => contasPlano.filter((c: any) => c.contaAReceber && !c.sintetica), [contasPlano]);
+  const contasResultado = useMemo(() => contasPlano.filter((c: any) => !c.sintetica && c.grupo === 'receita'), [contasPlano]);
+
+  const clienteSugeridoPorDocumento = useMemo(() => {
+    if (form.tomadorClienteId) return null;
+    const digitos = somenteDigitos(form.tomadorCnpj || form.tomadorCpf);
+    if (digitos.length < 11) return null;
+    return clientes.find((c) => somenteDigitos(c.documento ?? '') === digitos) ?? null;
+  }, [form.tomadorClienteId, form.tomadorCnpj, form.tomadorCpf, clientes]);
 
   const notasFiltradas = useMemo(() => {
     return notas.filter((n) => {
@@ -136,22 +272,55 @@ export default function NfseEmitidas() {
       showError('Preencha série, serviço fiscal e valor.');
       return;
     }
+    const clienteSelecionado = clientes.find((c) => c.id === form.tomadorClienteId);
+    const nomeTomador = clienteSelecionado ? clienteSelecionado.razaoSocial || clienteSelecionado.nome : form.tomadorNome;
+    if (!nomeTomador && !form.tomadorCnpj && !form.tomadorCpf) {
+      showError('Selecione um cliente cadastrado ou informe o tomador (nome/documento).');
+      return;
+    }
+
+    let contaReceberIdFinal = contaReceberId;
     setSalvandoForm(true);
     try {
+      if (!contaReceberIdFinal) {
+        if (!form.contaPatrimonialId || !form.contaResultadoId || !form.primeiroVencimento) {
+          showError('Preencha conta patrimonial, conta de receita e vencimento do lançamento financeiro.');
+          setSalvandoForm(false);
+          return;
+        }
+        const servicoFiscalSelecionado = servicosFiscais.find((s) => s.codigoTributacaoNacional === form.codigoTributacaoNacional);
+        const novaConta = await criarContaReceber(empresaId, {
+          clienteId: form.tomadorClienteId || undefined,
+          clienteNome: nomeTomador || 'Tomador ocasional',
+          descricao: `NFS-e série ${form.serie} -- ${servicoFiscalSelecionado?.descricao ?? 'serviço prestado'}`,
+          contaPatrimonialId: form.contaPatrimonialId,
+          contaResultadoId: form.contaResultadoId,
+          dataEmissao: form.dataCompetencia,
+          modo: form.modoLancamento,
+          valor: Number(form.valorServico),
+          quantidadeParcelas: form.modoLancamento === 'unico' ? 1 : Number(form.quantidadeParcelas),
+          primeiroVencimento: form.primeiroVencimento,
+          intervaloDias: Number(form.intervaloDias),
+        });
+        contaReceberIdFinal = novaConta.id;
+      }
+
       const nota = await criarRascunhoNfse(empresaId, {
         serie: form.serie,
         codigoTributacaoNacional: form.codigoTributacaoNacional,
         dataCompetencia: form.dataCompetencia,
         valorServico: Number(form.valorServico),
-        tomadorCnpj: form.tomadorCnpj || null,
-        tomadorCpf: form.tomadorCpf || null,
-        tomadorNome: form.tomadorNome || null,
+        tomadorClienteId: form.tomadorClienteId || undefined,
+        tomadorCnpj: form.tomadorClienteId ? null : form.tomadorCnpj || null,
+        tomadorCpf: form.tomadorClienteId ? null : form.tomadorCpf || null,
+        tomadorNome: form.tomadorClienteId ? null : form.tomadorNome || null,
       });
-      if (contaReceberId) {
+
+      if (contaReceberIdFinal) {
         try {
-          await vincularNotaFiscalEmitida(empresaId, contaReceberId, nota.id);
+          await vincularNotaFiscalEmitida(empresaId, contaReceberIdFinal, nota.id);
         } catch (erroVinculo: any) {
-          showError(erroVinculo.message ?? 'Rascunho criado, mas falhou ao vincular à conta a receber');
+          showError(erroVinculo.message ?? 'Rascunho/lançamento criados, mas falhou ao vincular');
         }
       }
       showSuccess('Rascunho de NFS-e criado. Transmita quando o credenciamento estiver liberado.');
@@ -199,22 +368,37 @@ export default function NfseEmitidas() {
     }
   }
 
-  function aoImprimir(nota: any) {
-    const janela = window.open('', '_blank', 'width=800,height=600');
-    if (!janela) {
-      showError('Popup bloqueado! Permita popups para imprimir.');
-      return;
-    }
-    janela.document.write(montarHtmlImpressao(nota));
-    janela.document.close();
-    setTimeout(() => {
+  async function aoImprimir(nota: any) {
+    if (!empresaId) return;
+    setImprimindoId(nota.id);
+    try {
+      const servicoFiscal = servicosFiscais.find((s) => s.codigoTributacaoNacional === nota.codigoTributacaoNacional) ?? null;
+      let conta: any = null;
       try {
-        janela.focus();
-        janela.print();
+        const contasVinculadas = await buscarContaReceberPorNota(empresaId, nota.id);
+        conta = contasVinculadas[0] ?? null;
       } catch {
-        // impressão cancelada pelo usuário -- não é erro
+        // sem conta vinculada ou falha na busca -- imprime sem a seção de pagamento, não é bloqueante
       }
-    }, 500);
+
+      const janela = window.open('', '_blank', 'width=900,height=700');
+      if (!janela) {
+        showError('Popup bloqueado! Permita popups para imprimir.');
+        return;
+      }
+      janela.document.write(montarHtmlImpressao(nota, empresaDados, servicoFiscal, conta));
+      janela.document.close();
+      setTimeout(() => {
+        try {
+          janela.focus();
+          janela.print();
+        } catch {
+          // impressão cancelada pelo usuário -- não é erro
+        }
+      }, 500);
+    } finally {
+      setImprimindoId(null);
+    }
   }
 
   if (!empresaId) return null;
@@ -296,8 +480,8 @@ export default function NfseEmitidas() {
                           <div className="flex justify-end gap-1">
                             {(n.situacao === 'rascunho' || n.situacao === 'falha_transmissao') && (
                               <>
-                                <Button size="sm" variant="outline" className="h-8" onClick={() => aoImprimir(n)} title="Imprimir dados pra preenchimento manual">
-                                  <Printer className="h-3.5 w-3.5" />
+                                <Button size="sm" variant="outline" className="h-8" onClick={() => aoImprimir(n)} disabled={imprimindoId === n.id} title="Imprimir dados pra preenchimento manual">
+                                  {imprimindoId === n.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
                                 </Button>
                                 <Button size="sm" variant="default" className="h-8" onClick={() => aoTransmitir(n.id)} disabled={transmitindoId === n.id} title="Transmitir ao ADN">
                                   {transmitindoId === n.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
@@ -322,60 +506,167 @@ export default function NfseEmitidas() {
       </Card>
 
       <Dialog open={dialogFormAberto} onOpenChange={setDialogFormAberto}>
-        <DialogContent className="max-w-md md:max-w-[70%]">
+        <DialogContent className="max-w-md md:max-w-[80%]">
           <DialogHeader>
             <DialogTitle>Gerar nota (NFS-e)</DialogTitle>
             <DialogDescription>Cria só o rascunho -- transmitir ao governo é uma ação separada, depois.</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Série *</Label>
-              <select value={form.serie} onChange={(e) => setForm((f) => ({ ...f, serie: e.target.value }))} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
-                <option value="">Selecione...</option>
-                {series.map((s) => (
-                  <option key={s.id} value={s.serie}>
-                    {s.serie}
-                  </option>
-                ))}
-              </select>
-              {series.length === 0 && <p className="text-xs text-destructive">Nenhuma série cadastrada ainda.</p>}
+          <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Série *</Label>
+                <select value={form.serie} onChange={(e) => setForm((f) => ({ ...f, serie: e.target.value }))} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                  <option value="">Selecione...</option>
+                  {series.map((s) => (
+                    <option key={s.id} value={s.serie}>
+                      {s.serie}
+                    </option>
+                  ))}
+                </select>
+                {series.length === 0 && <p className="text-xs text-destructive">Nenhuma série cadastrada ainda.</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label>Serviço fiscal *</Label>
+                <select
+                  value={form.codigoTributacaoNacional}
+                  onChange={(e) => setForm((f) => ({ ...f, codigoTributacaoNacional: e.target.value }))}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">Selecione...</option>
+                  {servicosFiscais.map((s) => (
+                    <option key={s.id} value={s.codigoTributacaoNacional}>
+                      {s.codigoTributacaoNacional} — {s.descricao} ({s.aliquotaIss}%)
+                    </option>
+                  ))}
+                </select>
+                {servicosFiscais.length === 0 && <p className="text-xs text-destructive">Nenhum serviço fiscal cadastrado ainda.</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label>Competência *</Label>
+                <Input type="date" value={form.dataCompetencia} onChange={(e) => setForm((f) => ({ ...f, dataCompetencia: e.target.value }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Valor do serviço *</Label>
+                <Input type="number" step="0.01" min="0.01" value={form.valorServico} onChange={(e) => setForm((f) => ({ ...f, valorServico: e.target.value }))} />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label>Serviço fiscal *</Label>
+
+            <div className="space-y-2 rounded-md border p-3">
+              <Label>Tomador</Label>
               <select
-                value={form.codigoTributacaoNacional}
-                onChange={(e) => setForm((f) => ({ ...f, codigoTributacaoNacional: e.target.value }))}
+                value={form.tomadorClienteId}
+                onChange={(e) => setForm((f) => ({ ...f, tomadorClienteId: e.target.value }))}
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
-                <option value="">Selecione...</option>
-                {servicosFiscais.map((s) => (
-                  <option key={s.id} value={s.codigoTributacaoNacional}>
-                    {s.codigoTributacaoNacional} — {s.descricao} ({s.aliquotaIss}%)
+                <option value="">Tomador ocasional (digitar abaixo, sem cadastro)</option>
+                {clientes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.razaoSocial || c.nome} {c.documento ? `— ${c.documento}` : ''}
                   </option>
                 ))}
               </select>
-              {servicosFiscais.length === 0 && <p className="text-xs text-destructive">Nenhum serviço fiscal cadastrado ainda.</p>}
+
+              {!form.tomadorClienteId && (
+                <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <Label>CNPJ</Label>
+                    <Input value={form.tomadorCnpj} onChange={(e) => setForm((f) => ({ ...f, tomadorCnpj: e.target.value, tomadorCpf: '' }))} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>CPF</Label>
+                    <Input value={form.tomadorCpf} onChange={(e) => setForm((f) => ({ ...f, tomadorCpf: e.target.value, tomadorCnpj: '' }))} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Nome</Label>
+                    <Input value={form.tomadorNome} onChange={(e) => setForm((f) => ({ ...f, tomadorNome: e.target.value }))} />
+                  </div>
+                  {clienteSugeridoPorDocumento && (
+                    <div className="col-span-full">
+                      <button
+                        type="button"
+                        className="text-xs text-primary underline"
+                        onClick={() => setForm((f) => ({ ...f, tomadorClienteId: clienteSugeridoPorDocumento.id, tomadorCnpj: '', tomadorCpf: '', tomadorNome: '' }))}
+                      >
+                        Cliente encontrado no cadastro: {clienteSugeridoPorDocumento.razaoSocial || clienteSugeridoPorDocumento.nome} — usar cadastro?
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {form.tomadorClienteId && (
+                <p className="text-xs text-muted-foreground">CNPJ/CPF, nome e endereço serão preenchidos automaticamente a partir do cadastro de Clientes.</p>
+              )}
             </div>
-            <div className="space-y-1.5">
-              <Label>Competência *</Label>
-              <Input type="date" value={form.dataCompetencia} onChange={(e) => setForm((f) => ({ ...f, dataCompetencia: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Valor do serviço *</Label>
-              <Input type="number" step="0.01" min="0.01" value={form.valorServico} onChange={(e) => setForm((f) => ({ ...f, valorServico: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>CNPJ do tomador</Label>
-              <Input value={form.tomadorCnpj} onChange={(e) => setForm((f) => ({ ...f, tomadorCnpj: e.target.value, tomadorCpf: '' }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>CPF do tomador</Label>
-              <Input value={form.tomadorCpf} onChange={(e) => setForm((f) => ({ ...f, tomadorCpf: e.target.value, tomadorCnpj: '' }))} />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Nome do tomador</Label>
-              <Input value={form.tomadorNome} onChange={(e) => setForm((f) => ({ ...f, tomadorNome: e.target.value }))} />
-            </div>
+
+            {!contaReceberId && (
+              <div className="space-y-3 rounded-md border p-3">
+                <Label>Lançamento financeiro (gera a Conta a Receber)</Label>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>Conta patrimonial (Ativo) *</Label>
+                    <select
+                      value={form.contaPatrimonialId}
+                      onChange={(e) => setForm((f) => ({ ...f, contaPatrimonialId: e.target.value }))}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                      <option value="">Selecione...</option>
+                      {contasPatrimoniais.map((c: any) => (
+                        <option key={c.id} value={c.id}>
+                          {c.codigo} — {c.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Conta de receita (Resultado) *</Label>
+                    <select
+                      value={form.contaResultadoId}
+                      onChange={(e) => setForm((f) => ({ ...f, contaResultadoId: e.target.value }))}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                      <option value="">Selecione...</option>
+                      {contasResultado.map((c: any) => (
+                        <option key={c.id} value={c.id}>
+                          {c.codigo} — {c.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="radio" checked={form.modoLancamento === 'unico'} onChange={() => setForm((f) => ({ ...f, modoLancamento: 'unico' }))} /> À vista (único)
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="radio" checked={form.modoLancamento === 'parcelar'} onChange={() => setForm((f) => ({ ...f, modoLancamento: 'parcelar' }))} /> Parcelado
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="radio" checked={form.modoLancamento === 'repetir'} onChange={() => setForm((f) => ({ ...f, modoLancamento: 'repetir' }))} /> Repetir valor
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <Label>{form.modoLancamento === 'unico' ? 'Vencimento *' : '1º vencimento *'}</Label>
+                    <Input type="date" value={form.primeiroVencimento} onChange={(e) => setForm((f) => ({ ...f, primeiroVencimento: e.target.value }))} />
+                  </div>
+                  {form.modoLancamento !== 'unico' && (
+                    <>
+                      <div className="space-y-1.5">
+                        <Label>Nº de parcelas *</Label>
+                        <Input type="number" min="2" max="360" value={form.quantidadeParcelas} onChange={(e) => setForm((f) => ({ ...f, quantidadeParcelas: e.target.value }))} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Intervalo (dias) *</Label>
+                        <Input type="number" min="1" max="365" value={form.intervaloDias} onChange={(e) => setForm((f) => ({ ...f, intervaloDias: e.target.value }))} />
+                      </div>
+                    </>
+                  )}
+                </div>
+                {contasPatrimoniais.length === 0 && <p className="text-xs text-destructive">Marque ao menos uma conta como "Conta a Receber" no Plano de Contas antes.</p>}
+              </div>
+            )}
           </div>
           <Button className="w-full" onClick={aoSalvarRascunho} disabled={salvandoForm}>
             {salvandoForm && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

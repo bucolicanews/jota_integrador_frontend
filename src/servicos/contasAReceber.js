@@ -20,3 +20,7 @@ export const relancarLancamentoContaReceber = (empresaId, id) => api.post(`${bas
 
 export const vincularNotaFiscalEmitida = (empresaId, id, notaFiscalEmitidaId) =>
   api.post(`${base(empresaId)}/${id}/vincular-nfse`, { notaFiscalEmitidaId });
+
+// Usado pelo relatório de impressão de NFS-e pra mostrar forma de pagamento/parcelamento vinculada.
+export const buscarContaReceberPorNota = (empresaId, notaFiscalEmitidaId) =>
+  api.get(`${base(empresaId)}?notaFiscalEmitidaId=${notaFiscalEmitidaId}`);
