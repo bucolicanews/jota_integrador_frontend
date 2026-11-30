@@ -30,8 +30,12 @@ export const obterConfiguracaoLancamentosNfse = (empresaId) => api.get(`${base(e
 
 export const salvarConfiguracaoLancamentosNfse = (empresaId, dados) => api.put(`${base(empresaId)}/configuracao-lancamentos`, dados);
 
-export const efetuarLancamentoNfse = (empresaId, id) => api.post(`${base(empresaId)}/${id}/efetuar-lancamento`, {});
+export const efetuarLancamentoNfse = (empresaId, id, modoRecebimento) => api.post(`${base(empresaId)}/${id}/efetuar-lancamento`, { modoRecebimento });
 
 export const preVisualizarImportacaoLoteNfse = (empresaId, xmlLote) => api.post(`${base(empresaId)}/importar-lote/preview`, { xmlLote });
 
 export const confirmarImportacaoLoteNfse = (empresaId, xmlLote, pares) => api.post(`${base(empresaId)}/importar-lote/confirmar`, { xmlLote, pares });
+
+export const obterUrlXmlNfseEmitida = (empresaId, id) => api.get(`${base(empresaId)}/${id}/xml-url`);
+
+export const excluirConciliacaoExternaNfse = (empresaId, id) => api.post(`${base(empresaId)}/${id}/excluir-conciliacao-externa`, {});

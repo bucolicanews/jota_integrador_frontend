@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileStack, FileUp, Loader2, Pencil, PlusCircle, Printer, Send, UserPlus, XCircle } from 'lucide-react';
+import { FileCode, FileStack, FileUp, Loader2, Pencil, PlusCircle, Printer, Send, Trash2, UserPlus, XCircle } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import FormCliente from '../components/clientes/FormCliente';
 import SecaoLancamentosNfseEmitidas from '../components/empresas/SecaoLancamentosNfseEmitidas';
@@ -31,6 +31,8 @@ import {
   efetuarLancamentoNfse,
   preVisualizarImportacaoLoteNfse,
   confirmarImportacaoLoteNfse,
+  obterUrlXmlNfseEmitida,
+  excluirConciliacaoExternaNfse,
   listarSeriesNfse,
   listarServicosFiscais,
 } from '../servicos/nfseEmitidas';
@@ -225,12 +227,18 @@ export default function NfseEmitidas() {
   const [transmitindoId, setTransmitindoId] = useState<string | null>(null);
   const [imprimindoId, setImprimindoId] = useState<string | null>(null);
   const [efetuandoLancamentoId, setEfetuandoLancamentoId] = useState<string | null>(null);
+  const [notaParaEfetuarLancamento, setNotaParaEfetuarLancamento] = useState<any | null>(null);
+  const [modoRecebimentoEfetuar, setModoRecebimentoEfetuar] = useState<'avista' | 'aprazo'>('aprazo');
+  const [baixandoXmlId, setBaixandoXmlId] = useState<string | null>(null);
+  const [notaParaExcluirConciliacao, setNotaParaExcluirConciliacao] = useState<any | null>(null);
+  const [excluindoConciliacaoId, setExcluindoConciliacaoId] = useState<string | null>(null);
 
   const [loteDialogAberto, setLoteDialogAberto] = useState(false);
   const [xmlLote, setXmlLote] = useState('');
   const [nomeArquivoLote, setNomeArquivoLote] = useState('');
   const [itensPreviewLote, setItensPreviewLote] = useState<any[]>([]);
   const [paresEscolhidos, setParesEscolhidos] = useState<Record<string, string>>({});
+  const [modosRecebimentoLote, setModosRecebimentoLote] = useState<Record<string, 'avista' | 'aprazo'>>({});
   const [carregandoPreviewLote, setCarregandoPreviewLote] = useState(false);
   const [confirmandoLote, setConfirmandoLote] = useState(false);
 
@@ -434,17 +442,49 @@ export default function NfseEmitidas() {
     }
   }
 
-  async function aoEfetuarLancamento(id: string) {
-    if (!empresaId) return;
+  async function confirmarEfetuarLancamento() {
+    if (!empresaId || !notaParaEfetuarLancamento) return;
+    const id = notaParaEfetuarLancamento.id;
     setEfetuandoLancamentoId(id);
     try {
-      await efetuarLancamentoNfse(empresaId, id);
+      await efetuarLancamentoNfse(empresaId, id, modoRecebimentoEfetuar);
       showSuccess('Lançamento gerado.');
+      setNotaParaEfetuarLancamento(null);
+      setModoRecebimentoEfetuar('aprazo');
       carregar();
     } catch (erro: any) {
       showError(erro.message ?? 'Falha ao efetuar lançamento');
     } finally {
       setEfetuandoLancamentoId(null);
+    }
+  }
+
+  async function baixarXmlNota(id: string) {
+    if (!empresaId) return;
+    setBaixandoXmlId(id);
+    try {
+      const { url } = await obterUrlXmlNfseEmitida(empresaId, id);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível abrir o XML');
+    } finally {
+      setBaixandoXmlId(null);
+    }
+  }
+
+  async function confirmarExcluirConciliacao() {
+    if (!empresaId || !notaParaExcluirConciliacao) return;
+    const id = notaParaExcluirConciliacao.id;
+    setExcluindoConciliacaoId(id);
+    try {
+      await excluirConciliacaoExternaNfse(empresaId, id);
+      showSuccess('Importação excluída -- nota voltou pra rascunho.');
+      setNotaParaExcluirConciliacao(null);
+      carregar();
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível excluir a importação');
+    } finally {
+      setExcluindoConciliacaoId(null);
     }
   }
 
@@ -454,6 +494,7 @@ export default function NfseEmitidas() {
     setNomeArquivoLote('');
     setItensPreviewLote([]);
     setParesEscolhidos({});
+    setModosRecebimentoLote({});
   }
 
   function aoSelecionarArquivoLote(e: ChangeEvent<HTMLInputElement>) {
@@ -475,6 +516,9 @@ export default function NfseEmitidas() {
           if (item.status === 'pareada' && item.notaIdSugerida) pares[item.numeroNfse] = item.notaIdSugerida;
         }
         setParesEscolhidos(pares);
+        const modos: Record<string, 'avista' | 'aprazo'> = {};
+        for (const item of itens) modos[item.numeroNfse] = 'aprazo';
+        setModosRecebimentoLote(modos);
       } catch (erro: any) {
         showError(erro.message ?? 'Não foi possível ler o XML do lote');
         setNomeArquivoLote('');
@@ -489,7 +533,7 @@ export default function NfseEmitidas() {
     if (!empresaId) return;
     const pares = Object.entries(paresEscolhidos)
       .filter(([, notaId]) => notaId)
-      .map(([numeroNfse, notaId]) => ({ numeroNfse, notaId }));
+      .map(([numeroNfse, notaId]) => ({ numeroNfse, notaId, modoRecebimento: modosRecebimentoLote[numeroNfse] ?? 'aprazo' }));
     if (pares.length === 0) {
       showError('Selecione pelo menos uma nota do XML pra parear com um rascunho.');
       return;
@@ -720,7 +764,10 @@ export default function NfseEmitidas() {
                                     size="sm"
                                     variant="outline"
                                     className="h-8"
-                                    onClick={() => aoEfetuarLancamento(n.id)}
+                                    onClick={() => {
+                                      setNotaParaEfetuarLancamento(n);
+                                      setModoRecebimentoEfetuar('aprazo');
+                                    }}
                                     disabled={efetuandoLancamentoId === n.id}
                                   >
                                     {efetuandoLancamentoId === n.id && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
@@ -732,6 +779,29 @@ export default function NfseEmitidas() {
                             {n.situacao === 'emitida' && (
                               <Button size="sm" variant="destructive" className="h-8" onClick={() => setNotaParaCancelar(n)} title="Cancelar">
                                 <XCircle className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                            {n.xmlNfseRef && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8"
+                                onClick={() => baixarXmlNota(n.id)}
+                                disabled={baixandoXmlId === n.id}
+                                title="Ver/baixar XML importado"
+                              >
+                                {baixandoXmlId === n.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileCode className="h-3.5 w-3.5" />}
+                              </Button>
+                            )}
+                            {n.situacao === 'conciliada_externamente' && (
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                className="h-8"
+                                onClick={() => setNotaParaExcluirConciliacao(n)}
+                                title="Excluir importação (desfaz lançamento e volta pra rascunho)"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             )}
                           </div>
@@ -983,6 +1053,7 @@ export default function NfseEmitidas() {
                       <TableHead className="text-right">Valor</TableHead>
                       <TableHead>Tomador</TableHead>
                       <TableHead>Status</TableHead>
+                      <TableHead>Recebimento</TableHead>
                       <TableHead>Rascunho a conciliar</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -999,6 +1070,16 @@ export default function NfseEmitidas() {
                           >
                             {item.status === 'pareada' ? 'Pareada' : item.status === 'ambigua' ? 'Ambígua' : 'Sem correspondência'}
                           </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <select
+                            value={modosRecebimentoLote[item.numeroNfse] ?? 'aprazo'}
+                            onChange={(e) => setModosRecebimentoLote((m) => ({ ...m, [item.numeroNfse]: e.target.value as 'avista' | 'aprazo' }))}
+                            className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+                          >
+                            <option value="aprazo">A prazo</option>
+                            <option value="avista">À vista</option>
+                          </select>
                         </TableCell>
                         <TableCell>
                           <select
@@ -1038,6 +1119,31 @@ export default function NfseEmitidas() {
               </Button>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={notaParaEfetuarLancamento !== null} onOpenChange={(o) => !o && setNotaParaEfetuarLancamento(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              Efetuar lançamento -- {notaParaEfetuarLancamento?.serie}/{notaParaEfetuarLancamento?.numeroDps}
+            </DialogTitle>
+            <DialogDescription>Essa NFS-e já foi recebida à vista, ou vai ficar em aberto (a prazo) em Contas a Receber?</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <input type="radio" checked={modoRecebimentoEfetuar === 'aprazo'} onChange={() => setModoRecebimentoEfetuar('aprazo')} />
+              A prazo -- gera Contas a Receber
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <input type="radio" checked={modoRecebimentoEfetuar === 'avista'} onChange={() => setModoRecebimentoEfetuar('avista')} />
+              À vista -- lança direto na conta caixa/banco configurada
+            </label>
+          </div>
+          <Button className="w-full" onClick={confirmarEfetuarLancamento} disabled={efetuandoLancamentoId === notaParaEfetuarLancamento?.id}>
+            {efetuandoLancamentoId === notaParaEfetuarLancamento?.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Confirmar
+          </Button>
         </DialogContent>
       </Dialog>
 
@@ -1101,6 +1207,26 @@ export default function NfseEmitidas() {
           </Button>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={notaParaExcluirConciliacao !== null} onOpenChange={(o) => !o && setNotaParaExcluirConciliacao(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Excluir importação -- {notaParaExcluirConciliacao?.serie}/{notaParaExcluirConciliacao?.numeroDps}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Desfaz a conciliação externa: estorna o lançamento/conta a receber gerado (se houver) e volta a nota pra "Rascunho",
+              liberando pra reimportar. Não é possível se já houve recebimento registrado nessa conta.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmarExcluirConciliacao} disabled={excluindoConciliacaoId === notaParaExcluirConciliacao?.id}>
+              {excluindoConciliacaoId === notaParaExcluirConciliacao?.id ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar exclusão'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={notaParaCancelar !== null} onOpenChange={(o) => !o && setNotaParaCancelar(null)}>
         <AlertDialogContent>

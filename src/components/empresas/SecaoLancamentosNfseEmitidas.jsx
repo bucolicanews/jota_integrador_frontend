@@ -11,6 +11,7 @@ export default function SecaoLancamentosNfseEmitidas({ empresaId }) {
   const [contas, setContas] = useState([]);
   const [contaAtivoId, setContaAtivoId] = useState('');
   const [contaReceitaId, setContaReceitaId] = useState('');
+  const [contaCaixaId, setContaCaixaId] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
 
@@ -21,6 +22,7 @@ export default function SecaoLancamentosNfseEmitidas({ empresaId }) {
         setContas(dadosContas);
         setContaAtivoId(config?.contaAtivoId ?? '');
         setContaReceitaId(config?.contaReceitaId ?? '');
+        setContaCaixaId(config?.contaCaixaId ?? '');
       })
       .catch((erro) => showError(erro.message))
       .finally(() => setCarregando(false));
@@ -29,11 +31,12 @@ export default function SecaoLancamentosNfseEmitidas({ empresaId }) {
   const contasAnaliticas = contas.filter((c) => !c.sintetica && c.ativa);
   const contasAtivo = contasAnaliticas.filter((c) => c.grupo === 'ativo');
   const contasReceita = contasAnaliticas.filter((c) => c.grupo === 'receita');
+  const contasCaixaBanco = contasAnaliticas.filter((c) => c.contaCaixaBanco);
 
   async function salvar() {
     setSalvando(true);
     try {
-      await salvarConfiguracaoLancamentosNfse(empresaId, { contaAtivoId, contaReceitaId });
+      await salvarConfiguracaoLancamentosNfse(empresaId, { contaAtivoId, contaReceitaId, contaCaixaId: contaCaixaId || null });
       showSuccess('Configuração salva.');
     } catch (erro) {
       showError(erro.message);
@@ -94,6 +97,27 @@ export default function SecaoLancamentosNfseEmitidas({ empresaId }) {
             ))}
           </select>
         </div>
+      </div>
+
+      <div className="rounded-md border border-dashed border-gray-300 p-3">
+        <label className="mb-1 block text-sm font-medium text-gray-700">Conta de recebimento à vista (opcional)</label>
+        <p className="mb-2 text-xs text-gray-500">
+          Se preenchida, no momento de gerar o lançamento (importação em lote ou botão "Efetuar lançamento") o contador pode marcar a
+          nota como recebida à vista -- lança direto nessa conta (Débito Caixa/Banco, Crédito Receita), sem passar por Contas a
+          Receber. Deixe em branco pra só permitir a prazo.
+        </p>
+        <select
+          value={contaCaixaId}
+          onChange={(e) => setContaCaixaId(e.target.value)}
+          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+        >
+          <option value="">Nenhuma -- só a prazo (Contas a Receber)</option>
+          {contasCaixaBanco.map((conta) => (
+            <option key={conta.id} value={conta.id}>
+              {conta.codigo} -- {conta.nome}
+            </option>
+          ))}
+        </select>
       </div>
 
       <button
