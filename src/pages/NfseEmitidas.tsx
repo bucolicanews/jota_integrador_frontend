@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileStack, Loader2, Pencil, PlusCircle, Printer, Send, UserPlus, XCircle } from 'lucide-react';
+import { FileStack, FileUp, Loader2, Pencil, PlusCircle, Printer, Send, UserPlus, XCircle } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import FormCliente from '../components/clientes/FormCliente';
+import SecaoLancamentosNfseEmitidas from '../components/empresas/SecaoLancamentosNfseEmitidas';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -27,6 +28,9 @@ import {
   editarRascunhoNfse,
   transmitirNfse,
   cancelarNfse,
+  efetuarLancamentoNfse,
+  preVisualizarImportacaoLoteNfse,
+  confirmarImportacaoLoteNfse,
   listarSeriesNfse,
   listarServicosFiscais,
 } from '../servicos/nfseEmitidas';
@@ -220,11 +224,26 @@ export default function NfseEmitidas() {
   const [cancelando, setCancelando] = useState(false);
   const [transmitindoId, setTransmitindoId] = useState<string | null>(null);
   const [imprimindoId, setImprimindoId] = useState<string | null>(null);
+  const [efetuandoLancamentoId, setEfetuandoLancamentoId] = useState<string | null>(null);
+
+  const [loteDialogAberto, setLoteDialogAberto] = useState(false);
+  const [xmlLote, setXmlLote] = useState('');
+  const [nomeArquivoLote, setNomeArquivoLote] = useState('');
+  const [itensPreviewLote, setItensPreviewLote] = useState<any[]>([]);
+  const [paresEscolhidos, setParesEscolhidos] = useState<Record<string, string>>({});
+  const [carregandoPreviewLote, setCarregandoPreviewLote] = useState(false);
+  const [confirmandoLote, setConfirmandoLote] = useState(false);
+
+  const [itemParaCadastrar, setItemParaCadastrar] = useState<any | null>(null);
+  const [novoRascunhoSerie, setNovoRascunhoSerie] = useState('');
+  const [novoRascunhoServico, setNovoRascunhoServico] = useState('');
+  const [cadastrandoRascunho, setCadastrandoRascunho] = useState(false);
 
   const [filtroCompetencia, setFiltroCompetencia] = useState('');
   const [filtroNumero, setFiltroNumero] = useState('');
   const [filtroCliente, setFiltroCliente] = useState('');
   const [aba, setAba] = useState<'rascunho' | 'emitidas' | 'canceladas'>('rascunho');
+  const [configAberta, setConfigAberta] = useState(false);
 
   function carregar() {
     if (!empresaId) return;
@@ -263,8 +282,8 @@ export default function NfseEmitidas() {
 
   const SITUACOES_POR_ABA: Record<'rascunho' | 'emitidas' | 'canceladas', string[]> = {
     rascunho: ['rascunho', 'falha_transmissao'],
-    emitidas: ['emitida'],
-    canceladas: ['cancelada', 'substituida', 'conciliada_externamente'],
+    emitidas: ['emitida', 'conciliada_externamente'],
+    canceladas: ['cancelada', 'substituida'],
   };
 
   const notasFiltradas = useMemo(() => {
@@ -415,6 +434,117 @@ export default function NfseEmitidas() {
     }
   }
 
+  async function aoEfetuarLancamento(id: string) {
+    if (!empresaId) return;
+    setEfetuandoLancamentoId(id);
+    try {
+      await efetuarLancamentoNfse(empresaId, id);
+      showSuccess('Lançamento gerado.');
+      carregar();
+    } catch (erro: any) {
+      showError(erro.message ?? 'Falha ao efetuar lançamento');
+    } finally {
+      setEfetuandoLancamentoId(null);
+    }
+  }
+
+  function fecharDialogLote() {
+    setLoteDialogAberto(false);
+    setXmlLote('');
+    setNomeArquivoLote('');
+    setItensPreviewLote([]);
+    setParesEscolhidos({});
+  }
+
+  function aoSelecionarArquivoLote(e: ChangeEvent<HTMLInputElement>) {
+    const arquivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!arquivo || !empresaId) return;
+
+    setNomeArquivoLote(arquivo.name);
+    const leitor = new FileReader();
+    leitor.onload = async () => {
+      const conteudo = String(leitor.result ?? '');
+      setXmlLote(conteudo);
+      setCarregandoPreviewLote(true);
+      try {
+        const itens = await preVisualizarImportacaoLoteNfse(empresaId, conteudo);
+        setItensPreviewLote(itens);
+        const pares: Record<string, string> = {};
+        for (const item of itens) {
+          if (item.status === 'pareada' && item.notaIdSugerida) pares[item.numeroNfse] = item.notaIdSugerida;
+        }
+        setParesEscolhidos(pares);
+      } catch (erro: any) {
+        showError(erro.message ?? 'Não foi possível ler o XML do lote');
+        setNomeArquivoLote('');
+      } finally {
+        setCarregandoPreviewLote(false);
+      }
+    };
+    leitor.readAsText(arquivo);
+  }
+
+  async function confirmarImportacaoLote() {
+    if (!empresaId) return;
+    const pares = Object.entries(paresEscolhidos)
+      .filter(([, notaId]) => notaId)
+      .map(([numeroNfse, notaId]) => ({ numeroNfse, notaId }));
+    if (pares.length === 0) {
+      showError('Selecione pelo menos uma nota do XML pra parear com um rascunho.');
+      return;
+    }
+    setConfirmandoLote(true);
+    try {
+      const resultado = await confirmarImportacaoLoteNfse(empresaId, xmlLote, pares);
+      if (resultado.erros?.length) {
+        showError(`${resultado.confirmados} confirmada(s), ${resultado.erros.length} com erro: ${resultado.erros.map((e: any) => `${e.numeroNfse} (${e.mensagem})`).join('; ')}`);
+      } else {
+        showSuccess(`${resultado.confirmados} nota(s) conciliada(s) com sucesso.`);
+      }
+      fecharDialogLote();
+      carregar();
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível confirmar a importação');
+    } finally {
+      setConfirmandoLote(false);
+    }
+  }
+
+  function abrirCadastroRascunho(item: any) {
+    setItemParaCadastrar(item);
+    setNovoRascunhoSerie(series[0]?.serie ?? '');
+    setNovoRascunhoServico(servicosFiscais[0]?.codigoTributacaoNacional ?? '');
+  }
+
+  async function confirmarCadastroRascunho() {
+    if (!empresaId || !itemParaCadastrar) return;
+    if (!novoRascunhoSerie || !novoRascunhoServico) {
+      showError('Selecione série e serviço fiscal.');
+      return;
+    }
+    setCadastrandoRascunho(true);
+    try {
+      const novaNota = await criarRascunhoNfse(empresaId, {
+        serie: novoRascunhoSerie,
+        codigoTributacaoNacional: novoRascunhoServico,
+        dataCompetencia: itemParaCadastrar.competencia,
+        valorServico: itemParaCadastrar.valorServico,
+        tomadorCnpj: itemParaCadastrar.tomadorCnpj,
+        tomadorCpf: itemParaCadastrar.tomadorCpf,
+        tomadorNome: itemParaCadastrar.tomadorNome,
+      });
+      setNotas((prev) => [novaNota, ...prev]);
+      setParesEscolhidos((p) => ({ ...p, [itemParaCadastrar.numeroNfse]: novaNota.id }));
+      showSuccess('Rascunho criado e pareado com esta nota.');
+      setItemParaCadastrar(null);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível criar o rascunho');
+    } finally {
+      setCadastrandoRascunho(false);
+    }
+  }
+
   async function confirmarCancelamento() {
     if (!empresaId || !notaParaCancelar) return;
     if (motivoCancelar.trim().length < 5) {
@@ -476,15 +606,33 @@ export default function NfseEmitidas() {
         <h1 className="flex items-center text-2xl font-bold md:text-3xl">
           <FileStack className="mr-2 h-6 w-6" /> Emissão de NFS-e
         </h1>
-        <Button onClick={abrirCriacao}>
-          <PlusCircle className="mr-2 h-4 w-4" /> Gerar nota
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setLoteDialogAberto(true)}>
+            <FileUp className="mr-2 h-4 w-4" /> Importar lote (XML da nota)
+          </Button>
+          <Button onClick={abrirCriacao}>
+            <PlusCircle className="mr-2 h-4 w-4" /> Gerar nota
+          </Button>
+        </div>
       </div>
 
       <p className="mb-4 text-sm text-muted-foreground">
         Toda nota é criada primeiro como rascunho (sem chave de acesso). Transmitir ao governo é sempre uma ação manual separada --
         enquanto o credenciamento não libera, use "Imprimir" pra orientar o preenchimento manual no Portal Nacional NFS-e.
       </p>
+
+      <Card className="mb-4">
+        <CardContent className="space-y-3 p-4">
+          <Button type="button" variant="link" className="h-auto p-0" onClick={() => setConfigAberta((a) => !a)}>
+            {configAberta ? 'Ocultar' : 'Configurar'} contas do lançamento automático
+          </Button>
+          {configAberta && (
+            <div className="rounded-md border p-4">
+              <SecaoLancamentosNfseEmitidas empresaId={empresaId} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Tabs value={aba} onValueChange={(v) => setAba(v as 'rascunho' | 'emitidas' | 'canceladas')} className="mb-4">
         <TabsList>
@@ -561,6 +709,24 @@ export default function NfseEmitidas() {
                                 <Button size="sm" variant="default" className="h-8" onClick={() => aoTransmitir(n.id)} disabled={transmitindoId === n.id} title="Transmitir ao ADN">
                                   {transmitindoId === n.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                                 </Button>
+                              </>
+                            )}
+                            {(n.situacao === 'emitida' || n.situacao === 'conciliada_externamente') && (
+                              <>
+                                {n.situacaoLancamento === 'com_lancamento' ? (
+                                  <Badge variant="secondary">Lançamento feito</Badge>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8"
+                                    onClick={() => aoEfetuarLancamento(n.id)}
+                                    disabled={efetuandoLancamentoId === n.id}
+                                  >
+                                    {efetuandoLancamentoId === n.id && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
+                                    Efetuar lançamento
+                                  </Button>
+                                )}
                               </>
                             )}
                             {n.situacao === 'emitida' && (
@@ -779,6 +945,160 @@ export default function NfseEmitidas() {
               }
             }}
           />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={loteDialogAberto} onOpenChange={(o) => !o && fecharDialogLote()}>
+        <DialogContent className="max-w-md md:max-w-[85%]">
+          <DialogHeader>
+            <DialogTitle>Importar lote de notas emitidas fora do sistema</DialogTitle>
+            <DialogDescription>
+              Use quando a empresa já emitiu essas NFS-e direto no portal da prefeitura (ou no Portal Nacional), sem usar o botão
+              "Transmitir" por aqui. Importe o arquivo XML exportado -- o sistema sugere qual rascunho cada nota corresponde pelo
+              valor e competência.
+            </DialogDescription>
+          </DialogHeader>
+
+          {itensPreviewLote.length === 0 ? (
+            <div className="space-y-3">
+              <input id="arquivo-lote-nfse" type="file" accept=".xml" className="hidden" onChange={aoSelecionarArquivoLote} />
+              <label htmlFor="arquivo-lote-nfse">
+                <Button type="button" className="w-full" disabled={carregandoPreviewLote} asChild>
+                  <span>
+                    {carregandoPreviewLote ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+                    {carregandoPreviewLote ? 'Lendo arquivo...' : 'Importar arquivo XML'}
+                  </span>
+                </Button>
+              </label>
+              {nomeArquivoLote && <p className="text-xs text-muted-foreground">{nomeArquivoLote}</p>}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="max-h-[55vh] overflow-y-auto rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Número (XML)</TableHead>
+                      <TableHead>Competência</TableHead>
+                      <TableHead className="text-right">Valor</TableHead>
+                      <TableHead>Tomador</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Rascunho a conciliar</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {itensPreviewLote.map((item: any) => (
+                      <TableRow key={item.numeroNfse}>
+                        <TableCell className="text-sm">{item.numeroNfse}</TableCell>
+                        <TableCell className="text-xs">{formatarCompetencia(item.competencia)}</TableCell>
+                        <TableCell className="text-right font-mono text-sm">{formatarMoeda(item.valorServico)}</TableCell>
+                        <TableCell className="text-sm">{item.tomadorNome || '—'}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={item.status === 'pareada' ? 'success' : item.status === 'ambigua' ? 'warning' : 'secondary'}
+                          >
+                            {item.status === 'pareada' ? 'Pareada' : item.status === 'ambigua' ? 'Ambígua' : 'Sem correspondência'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <select
+                            value={paresEscolhidos[item.numeroNfse] ?? ''}
+                            onChange={(e) => setParesEscolhidos((p) => ({ ...p, [item.numeroNfse]: e.target.value }))}
+                            className="h-9 w-full max-w-[220px] rounded-md border border-input bg-background px-2 text-xs"
+                          >
+                            <option value="">Pular este item</option>
+                            {notas
+                              .filter((n) => n.situacao === 'rascunho' || n.situacao === 'falha_transmissao')
+                              .map((n) => (
+                                <option key={n.id} value={n.id}>
+                                  {n.serie}/{n.numeroDps} -- {formatarMoeda(n.valorServico)} -- {formatarCompetencia(n.dataCompetencia)}
+                                </option>
+                              ))}
+                          </select>
+                          {!paresEscolhidos[item.numeroNfse] && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="mt-1 h-7 px-2 text-xs"
+                              onClick={() => abrirCadastroRascunho(item)}
+                            >
+                              <PlusCircle className="mr-1 h-3 w-3" /> Cadastrar rascunho
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <Button className="w-full" onClick={confirmarImportacaoLote} disabled={confirmandoLote}>
+                {confirmandoLote && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Confirmar importação
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={itemParaCadastrar !== null} onOpenChange={(o) => !o && setItemParaCadastrar(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cadastrar rascunho -- nota {itemParaCadastrar?.numeroNfse} do XML</DialogTitle>
+            <DialogDescription>
+              Nenhum rascunho existente bate com essa nota do arquivo. Cria um rascunho novo já com os dados do XML e pareia com ele.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <Label className="text-xs">Valor</Label>
+                <p className="font-mono">{itemParaCadastrar && formatarMoeda(itemParaCadastrar.valorServico)}</p>
+              </div>
+              <div>
+                <Label className="text-xs">Competência</Label>
+                <p>{itemParaCadastrar && formatarCompetencia(itemParaCadastrar.competencia)}</p>
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs">Tomador</Label>
+                <p>{itemParaCadastrar?.tomadorNome || itemParaCadastrar?.tomadorCnpj || itemParaCadastrar?.tomadorCpf || '—'}</p>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Série *</Label>
+              <select
+                value={novoRascunhoSerie}
+                onChange={(e) => setNovoRascunhoSerie(e.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Selecione...</option>
+                {series.map((s) => (
+                  <option key={s.id} value={s.serie}>
+                    {s.serie}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Serviço fiscal *</Label>
+              <select
+                value={novoRascunhoServico}
+                onChange={(e) => setNovoRascunhoServico(e.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Selecione...</option>
+                {servicosFiscais.map((s) => (
+                  <option key={s.id} value={s.codigoTributacaoNacional}>
+                    {s.codigoTributacaoNacional} — {s.descricao} ({s.aliquotaIss}%)
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <Button className="w-full" onClick={confirmarCadastroRascunho} disabled={cadastrandoRascunho}>
+            {cadastrandoRascunho && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Criar rascunho e parear
+          </Button>
         </DialogContent>
       </Dialog>
 

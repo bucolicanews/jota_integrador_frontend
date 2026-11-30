@@ -25,3 +25,13 @@ export const criarSerieNfse = (empresaId, serie) => api.post(`/empresas/${empres
 export const listarServicosFiscais = (empresaId) => api.get(`/empresas/${empresaId}/servicos-fiscais`);
 
 export const cadastrarServicoFiscal = (empresaId, dados) => api.post(`/empresas/${empresaId}/servicos-fiscais`, dados);
+
+export const obterConfiguracaoLancamentosNfse = (empresaId) => api.get(`${base(empresaId)}/configuracao-lancamentos`);
+
+export const salvarConfiguracaoLancamentosNfse = (empresaId, dados) => api.put(`${base(empresaId)}/configuracao-lancamentos`, dados);
+
+export const efetuarLancamentoNfse = (empresaId, id) => api.post(`${base(empresaId)}/${id}/efetuar-lancamento`, {});
+
+export const preVisualizarImportacaoLoteNfse = (empresaId, xmlLote) => api.post(`${base(empresaId)}/importar-lote/preview`, { xmlLote });
+
+export const confirmarImportacaoLoteNfse = (empresaId, xmlLote, pares) => api.post(`${base(empresaId)}/importar-lote/confirmar`, { xmlLote, pares });
