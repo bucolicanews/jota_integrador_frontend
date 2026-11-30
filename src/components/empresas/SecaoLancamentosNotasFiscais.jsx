@@ -11,6 +11,7 @@ export default function SecaoLancamentosNotasFiscais({ empresaId }) {
   const [contaPatrimonialSaidaId, setContaPatrimonialSaidaId] = useState('');
   const [contaResultadoSaidaId, setContaResultadoSaidaId] = useState('');
   const [contaRecebimentoVistaId, setContaRecebimentoVistaId] = useState('');
+  const [contaImpostosRecuperarId, setContaImpostosRecuperarId] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
 
@@ -24,6 +25,7 @@ export default function SecaoLancamentosNotasFiscais({ empresaId }) {
         setContaPatrimonialSaidaId(config?.contaPatrimonialSaidaId ?? '');
         setContaResultadoSaidaId(config?.contaResultadoSaidaId ?? '');
         setContaRecebimentoVistaId(config?.contaRecebimentoVistaId ?? '');
+        setContaImpostosRecuperarId(config?.contaImpostosRecuperarId ?? '');
       })
       .catch((erro) => showError(erro.message))
       .finally(() => setCarregando(false));
@@ -47,6 +49,7 @@ export default function SecaoLancamentosNotasFiscais({ empresaId }) {
         contaPatrimonialSaidaId,
         contaResultadoSaidaId,
         contaRecebimentoVistaId: contaRecebimentoVistaId || null,
+        contaImpostosRecuperarId: contaImpostosRecuperarId || null,
       });
       showSuccess('Configuração salva.');
     } catch (erro) {
@@ -159,6 +162,27 @@ export default function SecaoLancamentosNotasFiscais({ empresaId }) {
         >
           <option value="">Nenhuma -- sempre "Aberta", baixa manual</option>
           {contasCaixaBanco.map((conta) => (
+            <option key={conta.id} value={conta.id}>
+              {conta.codigo} -- {conta.nome}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="rounded-md border border-dashed border-gray-300 p-3">
+        <label className="mb-1 block text-sm font-medium text-gray-700">Conta de Impostos a Recuperar (IBS/CBS) -- opcional</label>
+        <p className="mb-2 text-xs text-gray-500">
+          Se preenchida, na aprovação de nota de entrada o IBS/CBS destacado nos itens é segregado pra essa conta (Débito Impostos a
+          Recuperar) em vez de ir junto na conta do CFOP -- é como o crédito tributário da compra vira registro contábil de verdade.
+          Deixe em branco pra não segregar (valor cheio do item vai pra conta do CFOP, como hoje).
+        </p>
+        <select
+          value={contaImpostosRecuperarId}
+          onChange={(e) => setContaImpostosRecuperarId(e.target.value)}
+          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+        >
+          <option value="">Nenhuma -- não segrega o crédito</option>
+          {contasAtivo.map((conta) => (
             <option key={conta.id} value={conta.id}>
               {conta.codigo} -- {conta.nome}
             </option>

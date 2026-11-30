@@ -29,3 +29,15 @@ export const obterUrlDownloadAgenteNf = (empresaId) => api.get(`${base(empresaId
 
 export const listarApuracaoTributaria = (empresaId, dataInicio, dataFim) =>
   api.get(`${base(empresaId)}/apuracao-tributaria?dataInicio=${dataInicio}&dataFim=${dataFim}`);
+
+export const listarCfops = (empresaId) => api.get(`${base(empresaId)}/cfops`);
+
+export const listarConfiguracoesLancamentoCfop = (empresaId) => api.get(`${base(empresaId)}/configuracao-lancamento-cfop`);
+
+export const salvarConfiguracaoLancamentoCfop = (empresaId, dados) => api.put(`${base(empresaId)}/configuracao-lancamento-cfop`, dados);
+
+export const obterConfiguracaoEfdContribuicoes = (empresaId) => api.get(`${base(empresaId)}/configuracao-efd-contribuicoes`);
+
+export const salvarConfiguracaoEfdContribuicoes = (empresaId, dados) => api.put(`${base(empresaId)}/configuracao-efd-contribuicoes`, dados);
+
+export const gerarEfdContribuicoes = (empresaId, competencia) => api.getArquivo(`${base(empresaId)}/efd-contribuicoes?competencia=${competencia}`);

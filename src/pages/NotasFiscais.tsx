@@ -20,6 +20,8 @@ import {
 } from '../servicos/notasFiscais';
 import { showError, showSuccess } from '../utils/toast';
 import SecaoLancamentosNotasFiscais from '../components/empresas/SecaoLancamentosNotasFiscais';
+import SecaoConfiguracaoLancamentoCfop from '../components/empresas/SecaoConfiguracaoLancamentoCfop';
+import SecaoEfdContribuicoes from '../components/empresas/SecaoEfdContribuicoes';
 import SecaoAgenteNotasFiscais from '../components/empresas/SecaoAgenteNotasFiscais';
 import PainelNotasFiscais from '../components/notas-fiscais/PainelNotasFiscais';
 
@@ -237,6 +239,14 @@ export default function NotasFiscais() {
               <div className="border-t pt-4">
                 <h3 className="mb-2 text-sm font-semibold">Contas do lançamento automático</h3>
                 <SecaoLancamentosNotasFiscais empresaId={empresaId} />
+              </div>
+              <div className="border-t pt-4">
+                <h3 className="mb-2 text-sm font-semibold">Conta por CFOP (compra)</h3>
+                <SecaoConfiguracaoLancamentoCfop empresaId={empresaId} />
+              </div>
+              <div className="border-t pt-4">
+                <h3 className="mb-2 text-sm font-semibold">EFD Contribuições (SPED PIS/COFINS)</h3>
+                <SecaoEfdContribuicoes empresaId={empresaId} />
               </div>
             </div>
           )}
