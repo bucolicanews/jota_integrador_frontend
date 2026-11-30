@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, Coins, CreditCard, DollarSign, FileCheck2, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
+import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useModulosLicenciados } from '../../hooks/useModulosLicenciados';
 import { listarPermissoesUsuario } from '../../servicos/usuarios';
@@ -75,6 +75,7 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'Plano de Contas', caminho: '/plano-contas', icone: BookOpen, modulo: 'plano_contas', recurso: 'plano_contas' },
       { nome: 'Razão', caminho: '/relatorios/razao', icone: BookOpen, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'Históricos', caminho: '/historicos', icone: ListChecks, modulo: 'historicos', recurso: 'historicos' },
+      { nome: 'SPED Contábil (ECD)', caminho: '/sped-contabil', icone: FileArchive, modulo: 'relatorios', recurso: 'sped_contabil' },
     ],
   },
   // Caixa separado de Contabilidade -- fluxo de caixa/contas a pagar/receber é operação
