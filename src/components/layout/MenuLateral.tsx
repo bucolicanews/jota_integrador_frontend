@@ -28,6 +28,9 @@ interface ItemMenu {
   // catálogo que o PermissoesGuard do backend já reforça em cada endpoint -- isso aqui é
   // só UX, não é a camada de segurança real).
   recurso?: string;
+  // Item sem tela própria ainda (ex: SPED Fiscal, sem backend) -- aparece no menu pra dar
+  // visão do conjunto, mas não navega (sem Link, sem rota quebrada).
+  emBreve?: boolean;
 }
 
 interface SecaoMenu {
@@ -75,7 +78,18 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'Plano de Contas', caminho: '/plano-contas', icone: BookOpen, modulo: 'plano_contas', recurso: 'plano_contas' },
       { nome: 'Razão', caminho: '/relatorios/razao', icone: BookOpen, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'Históricos', caminho: '/historicos', icone: ListChecks, modulo: 'historicos', recurso: 'historicos' },
+    ],
+  },
+  // As 3 obrigações SPED juntas numa aba só, pra visão de conjunto -- Fiscal e
+  // Contribuições ainda não têm tela própria (Contribuições já tem rota no backend,
+  // ver notas-fiscais.controller.ts; Fiscal/ICMS-IPI nem isso), ficam "em breve" em vez
+  // de somem ou virarem link morto.
+  {
+    titulo: 'SPED',
+    itens: [
+      { nome: 'SPED Fiscal', caminho: '#sped-fiscal', icone: FileArchive, emBreve: true },
       { nome: 'SPED Contábil (ECD)', caminho: '/sped-contabil', icone: FileArchive, modulo: 'relatorios', recurso: 'sped_contabil' },
+      { nome: 'SPED Contribuições', caminho: '#sped-contribuicoes', icone: FileArchive, emBreve: true },
     ],
   },
   // Caixa separado de Contabilidade -- fluxo de caixa/contas a pagar/receber é operação
@@ -270,8 +284,21 @@ export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
           <div key={secao.titulo} className="px-2 py-2">
             <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{secao.titulo}</p>
             {itensVisiveis.map((item) => {
-              const ativo = localizacao.pathname.startsWith(item.caminho);
               const Icone = item.icone;
+              if (item.emBreve) {
+                return (
+                  <div
+                    key={item.caminho}
+                    className="flex items-center gap-2 rounded-md px-2 py-2 text-sm font-medium text-foreground/40"
+                    title="Em breve"
+                  >
+                    <Icone className="h-4 w-4" />
+                    {item.nome}
+                    <span className="ml-auto text-[10px] font-normal uppercase tracking-wide">Em breve</span>
+                  </div>
+                );
+              }
+              const ativo = localizacao.pathname.startsWith(item.caminho);
               return (
                 <Link
                   key={item.caminho}
