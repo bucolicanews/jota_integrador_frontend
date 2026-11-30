@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2, Upload } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
+import SecaoImportacoesEsocial from '../components/empresas/SecaoImportacoesEsocial';
 import SecaoLancamentosEsocial from '../components/empresas/SecaoLancamentosEsocial';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { importarRemuneracaoEsocial } from '../servicos/esocial';
@@ -112,81 +114,98 @@ export default function Esocial() {
         <Upload className="mr-2 h-6 w-6" /> eSocial -- Importar Folha (S-1200)
       </h1>
 
-      <Card className="mb-6">
-        <CardContent className="space-y-3 p-4">
-          <Button type="button" variant="link" className="h-auto p-0" onClick={() => setConfigAberta((a) => !a)}>
-            {configAberta ? 'Ocultar' : 'Configurar'} contas do lançamento automático
-          </Button>
-          {configAberta && (
-            <div className="rounded-md border p-4">
-              <SecaoLancamentosEsocial empresaId={empresaId} />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="importar">
+        <TabsList className="mb-4">
+          <TabsTrigger value="importar">Importar</TabsTrigger>
+          <TabsTrigger value="historico">Arquivos importados</TabsTrigger>
+        </TabsList>
 
-      <Card>
-        <CardContent className="space-y-4 p-4">
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium">Arquivos S-1200 (evtRemun) -- 1 por trabalhador, mesma competência</label>
-            <p className="text-xs text-muted-foreground">Salário/pró-labore é identificado automaticamente pelo codCateg de cada trabalhador.</p>
-            <input type="file" accept=".xml" multiple onChange={(e) => aoSelecionarArquivos(e.target.files)} className="text-sm" />
-          </div>
-
-          {calculando && (
-            <div className="flex justify-center py-4">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            </div>
-          )}
-
-          {!calculando && arquivosProcessados.length > 0 && (
-            <div className="space-y-2 rounded-md border p-3">
-              {arquivosProcessados.map((item, indice) => (
-                <div key={item.cpfTrab + indice} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="truncate">
-                    CPF {item.cpfTrab} (categ. {item.codCateg}) -- bruto {item.bruto.toFixed(2)}
-                  </span>
-                  {item.classificacao ? (
-                    <span className="rounded-md bg-secondary px-2 py-1 text-xs">{ROTULO_CLASSIFICACAO[item.classificacao]}</span>
-                  ) : (
-                    <select
-                      value=""
-                      onChange={(e) => alterarClassificacao(indice, e.target.value as Classificacao)}
-                      className="rounded-md border border-destructive px-2 py-1 text-xs"
-                    >
-                      <option value="" disabled>
-                        Não identificado -- escolha
-                      </option>
-                      <option value="funcionario">Funcionário (CLT)</option>
-                      <option value="pro_labore">Pró-labore (sócio)</option>
-                    </select>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {preview && (
-            <div className="space-y-2 rounded-md border bg-secondary/40 p-3 text-sm">
-              <p>Competência: <strong>{preview.competencia}</strong></p>
-              <p>Bruto salários: <strong>{preview.brutoSalarios.toFixed(2)}</strong></p>
-              <p>Bruto pró-labore: <strong>{preview.brutoProLabore.toFixed(2)}</strong></p>
-              <p>INSS a recolher: <strong>{preview.totalInss.toFixed(2)}</strong></p>
-              {preview.totalFgts > 0 && <p>FGTS a recolher: <strong>{preview.totalFgts.toFixed(2)}</strong></p>}
-              {temPendente && <p className="text-destructive">Resolva a classificação pendente antes de confirmar.</p>}
-              <Button type="button" onClick={confirmarImportacao} disabled={confirmando || temPendente} className="w-full">
-                {confirmando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Confirmar e gerar lançamento
+        <TabsContent value="importar">
+          <Card className="mb-6">
+            <CardContent className="space-y-3 p-4">
+              <Button type="button" variant="link" className="h-auto p-0" onClick={() => setConfigAberta((a) => !a)}>
+                {configAberta ? 'Ocultar' : 'Configurar'} contas do lançamento automático
               </Button>
-            </div>
-          )}
+              {configAberta && (
+                <div className="rounded-md border p-4">
+                  <SecaoLancamentosEsocial empresaId={empresaId} />
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-          {resultado && (
-            <p className="rounded-md bg-green-50 p-3 text-sm text-green-700">
-              {resultado.contasPagarIds.length} conta(s) a pagar gerada(s) pra competência {resultado.competencia} -- confira em Contas a Pagar.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          <Card>
+            <CardContent className="space-y-4 p-4">
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium">Arquivos S-1200 (evtRemun) -- 1 por trabalhador, mesma competência</label>
+                <p className="text-xs text-muted-foreground">Salário/pró-labore é identificado automaticamente pelo codCateg de cada trabalhador.</p>
+                <input type="file" accept=".xml" multiple onChange={(e) => aoSelecionarArquivos(e.target.files)} className="text-sm" />
+              </div>
+
+              {calculando && (
+                <div className="flex justify-center py-4">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                </div>
+              )}
+
+              {!calculando && arquivosProcessados.length > 0 && (
+                <div className="space-y-2 rounded-md border p-3">
+                  {arquivosProcessados.map((item, indice) => (
+                    <div key={item.cpfTrab + indice} className="flex items-center justify-between gap-3 text-sm">
+                      <span className="truncate">
+                        CPF {item.cpfTrab} (categ. {item.codCateg}) -- bruto {item.bruto.toFixed(2)}
+                      </span>
+                      {item.classificacao ? (
+                        <span className="rounded-md bg-secondary px-2 py-1 text-xs">{ROTULO_CLASSIFICACAO[item.classificacao]}</span>
+                      ) : (
+                        <select
+                          value=""
+                          onChange={(e) => alterarClassificacao(indice, e.target.value as Classificacao)}
+                          className="rounded-md border border-destructive px-2 py-1 text-xs"
+                        >
+                          <option value="" disabled>
+                            Não identificado -- escolha
+                          </option>
+                          <option value="funcionario">Funcionário (CLT)</option>
+                          <option value="pro_labore">Pró-labore (sócio)</option>
+                        </select>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {preview && (
+                <div className="space-y-2 rounded-md border bg-secondary/40 p-3 text-sm">
+                  <p>Competência: <strong>{preview.competencia}</strong></p>
+                  <p>Bruto salários: <strong>{preview.brutoSalarios.toFixed(2)}</strong></p>
+                  <p>Bruto pró-labore: <strong>{preview.brutoProLabore.toFixed(2)}</strong></p>
+                  <p>INSS a recolher: <strong>{preview.totalInss.toFixed(2)}</strong></p>
+                  {preview.totalFgts > 0 && <p>FGTS a recolher: <strong>{preview.totalFgts.toFixed(2)}</strong></p>}
+                  {temPendente && <p className="text-destructive">Resolva a classificação pendente antes de confirmar.</p>}
+                  <Button type="button" onClick={confirmarImportacao} disabled={confirmando || temPendente} className="w-full">
+                    {confirmando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Confirmar e gerar lançamento
+                  </Button>
+                </div>
+              )}
+
+              {resultado && (
+                <p className="rounded-md bg-green-50 p-3 text-sm text-green-700">
+                  {resultado.contasPagarIds.length} conta(s) a pagar gerada(s) pra competência {resultado.competencia} -- confira em Contas a Pagar.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="historico">
+          <Card>
+            <CardContent className="p-4">
+              <SecaoImportacoesEsocial empresaId={empresaId} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </LayoutPrincipal>
   );
 }

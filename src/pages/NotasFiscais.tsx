@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, Check, Download, Loader2, ReceiptText, X } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import {
@@ -33,6 +34,11 @@ const FILTROS: { chave: 'capturada' | 'aprovada' | 'rejeitada' | 'todas'; rotulo
   { chave: 'aprovada', rotulo: 'Aprovadas' },
   { chave: 'rejeitada', rotulo: 'Rejeitadas' },
   { chave: 'todas', rotulo: 'Todas' },
+];
+
+const MESES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
 
 const formatarMoeda = (valor: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
@@ -76,6 +82,8 @@ export default function NotasFiscais() {
   const [carregando, setCarregando] = useState(false);
   const [configAberta, setConfigAberta] = useState(false);
   const [filtroStatus, setFiltroStatus] = useState<'capturada' | 'aprovada' | 'rejeitada' | 'todas'>('capturada');
+  const [anoFiltro, setAnoFiltro] = useState('todos');
+  const [mesFiltro, setMesFiltro] = useState('todos');
   const [baixandoXmlId, setBaixandoXmlId] = useState<string | null>(null);
   const tabelaRef = useRef<HTMLDivElement>(null);
 
@@ -106,6 +114,26 @@ export default function NotasFiscais() {
       .finally(() => setCarregando(false));
   }
   useEffect(carregar, [empresaId, filtroStatus]);
+
+  const anosDisponiveis = useMemo(() => {
+    const anos = new Set(itens.map((item: any) => item.dataEmissao.slice(0, 4)));
+    const anoAtual = String(new Date().getFullYear());
+    anos.add(anoAtual);
+    return Array.from(anos).sort((a, b) => b.localeCompare(a));
+  }, [itens]);
+
+  // Filtro de competência é só do lado do cliente -- o conjunto já vem inteiro do backend
+  // (painel sem limite de data, ou a lista de pendentes), então não precisa de outra viagem
+  // à API só pra recortar por mês/ano.
+  const itensExibidos = useMemo(() => {
+    if (anoFiltro === 'todos' && mesFiltro === 'todos') return itens;
+    return itens.filter((item: any) => {
+      const [ano, mes] = item.dataEmissao.slice(0, 7).split('-');
+      if (anoFiltro !== 'todos' && ano !== anoFiltro) return false;
+      if (mesFiltro !== 'todos' && mes !== mesFiltro) return false;
+      return true;
+    });
+  }, [itens, anoFiltro, mesFiltro]);
 
   function selecionarFiltro(status: 'capturada' | 'aprovada' | 'rejeitada' | 'todas') {
     setFiltroStatus(status);
@@ -215,18 +243,47 @@ export default function NotasFiscais() {
         </CardContent>
       </Card>
 
-      <div ref={tabelaRef} className="mb-3 flex flex-wrap gap-2">
-        {FILTROS.map((f) => (
-          <Button
-            key={f.chave}
-            type="button"
-            size="sm"
-            variant={filtroStatus === f.chave ? 'default' : 'outline'}
-            onClick={() => selecionarFiltro(f.chave)}
-          >
-            {f.rotulo}
-          </Button>
-        ))}
+      <div ref={tabelaRef} className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {FILTROS.map((f) => (
+            <Button
+              key={f.chave}
+              type="button"
+              size="sm"
+              variant={filtroStatus === f.chave ? 'default' : 'outline'}
+              onClick={() => selecionarFiltro(f.chave)}
+            >
+              {f.rotulo}
+            </Button>
+          ))}
+        </div>
+
+        <div className="flex gap-2">
+          <div>
+            <Label className="mb-1 block text-xs">Mês</Label>
+            <Select value={mesFiltro} onValueChange={setMesFiltro}>
+              <SelectTrigger className="h-9 w-[150px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os meses</SelectItem>
+                {MESES.map((nome, indice) => (
+                  <SelectItem key={nome} value={String(indice + 1).padStart(2, '0')}>{nome}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="mb-1 block text-xs">Ano</Label>
+            <Select value={anoFiltro} onValueChange={setAnoFiltro}>
+              <SelectTrigger className="h-9 w-[110px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos</SelectItem>
+                {anosDisponiveis.map((a) => (
+                  <SelectItem key={a} value={a}>{a}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
       </div>
 
       <Card>
@@ -250,7 +307,7 @@ export default function NotasFiscais() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {itens.length === 0 ? (
+                  {itensExibidos.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                         Nenhuma nota fiscal {filtroStatus === 'capturada' ? 'pendente de revisão' : 'neste filtro'}. O agente local sincroniza
@@ -258,7 +315,7 @@ export default function NotasFiscais() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    itens.map((item: any) => (
+                    itensExibidos.map((item: any) => (
                       <TableRow key={item.id}>
                         <TableCell>
                           <BadgeDirecao direcao={item.direcao} />
