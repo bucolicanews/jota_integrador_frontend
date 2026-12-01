@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { ESTILO_CELULA_NUMERICA, formatarCnpjImpressao, formatarDataImpressao, formatarMoedaImpressao } from './formatadores';
 
 export interface LinhaDre {
   codigo: string;
@@ -22,15 +23,12 @@ interface DREPrintProps {
   resultadoLiquido: number;
 }
 
-const formatarMoeda = (valor: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor ?? 0);
-const formatarData = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR') : '—');
-
 function renderLinhas(linhas: LinhaDre[]) {
   return linhas.map((c) => (
-    <tr key={c.codigo} style={{ fontWeight: c.sintetica ? 'bold' : 'normal', backgroundColor: c.sintetica ? '#f0f0f0' : 'white', fontSize: c.sintetica ? '10pt' : '9pt' }}>
-      <td style={{ paddingLeft: `${(c.nivel - 1) * 10}px`, width: '20%' }}>{c.codigo}</td>
-      <td style={{ width: '55%' }}>{c.nome}</td>
-      <td style={{ textAlign: 'right', width: '25%', color: c.valorPeriodo < 0 ? 'red' : 'inherit' }}>{formatarMoeda(c.valorPeriodo)}</td>
+    <tr key={c.codigo} className={c.sintetica ? 'linha-sintetica' : undefined}>
+      <td style={{ paddingLeft: `${10 + (c.nivel - 1) * 14}px`, width: '15%' }}>{c.codigo}</td>
+      <td style={{ width: '60%' }}>{c.nome}</td>
+      <td style={{ ...ESTILO_CELULA_NUMERICA, width: '25%', color: c.valorPeriodo < 0 ? '#b00000' : 'inherit' }}>{formatarMoedaImpressao(c.valorPeriodo)}</td>
     </tr>
   ));
 }
@@ -39,20 +37,20 @@ function renderSecao(titulo: string, linhas: LinhaDre[], total: number, rotuloTo
   if (linhas.length === 0) return null;
   return (
     <div className="print-section" style={{ pageBreakBefore: 'avoid' }}>
-      <h2 style={{ fontSize: '14px', fontWeight: 'bold', color: cor, marginBottom: '5px' }}>{titulo}</h2>
+      <h2 style={{ fontWeight: 'bold', color: cor, marginBottom: '6px' }}>{titulo}</h2>
       <table className="print-table">
         <thead>
           <tr>
-            <th style={{ width: '20%' }}>Conta</th>
-            <th style={{ width: '55%' }}>Descrição</th>
+            <th style={{ width: '15%' }}>Conta</th>
+            <th style={{ width: '60%' }}>Descrição</th>
             <th style={{ width: '25%', textAlign: 'right' }}>Valor</th>
           </tr>
         </thead>
         <tbody>
           {renderLinhas(linhas)}
-          <tr style={{ fontWeight: 'bold', borderTop: '2px solid #000', backgroundColor: '#e0e0e0' }}>
+          <tr className="linha-subtotal">
             <td colSpan={2}>{rotuloTotal}</td>
-            <td style={{ textAlign: 'right' }}>{formatarMoeda(total)}</td>
+            <td style={ESTILO_CELULA_NUMERICA}>{formatarMoedaImpressao(total)}</td>
           </tr>
         </tbody>
       </table>
@@ -68,41 +66,47 @@ const DREPrint = forwardRef<HTMLDivElement, DREPrintProps>(function DREPrint(
     <div ref={ref} className="print-container">
       <div className="print-header">
         <div className="print-header-content">
-          <h1>DEMONSTRAÇÃO DO RESULTADO DO EXERCÍCIO (DRE)</h1>
-          <p>Empresa: {razaoSocial} -- CNPJ: {cnpj}</p>
-          <p>
-            Período: {formatarData(dataInicio)} - {formatarData(dataFim)} | Gerado em: {new Date().toLocaleString('pt-BR')}
+          <div className="razao-social">{razaoSocial}</div>
+          <div className="cnpj">CNPJ: {formatarCnpjImpressao(cnpj)}</div>
+          <h1>Demonstração do Resultado do Exercício (DRE)</h1>
+          <p className="periodo">
+            Período: {formatarDataImpressao(dataInicio)} a {formatarDataImpressao(dataFim)} &nbsp;|&nbsp; Gerado em: {new Date().toLocaleString('pt-BR')}
           </p>
         </div>
       </div>
 
-      {renderSecao('1. RECEITA BRUTA', contasReceita, totalReceita, 'TOTAL RECEITA BRUTA', 'green')}
-      {renderSecao('2. CUSTO DAS VENDAS (CMV/CPV)', contasCusto, totalCusto, 'TOTAL CUSTOS', 'red')}
+      {renderSecao('1. Receita Bruta', contasReceita, totalReceita, 'TOTAL RECEITA BRUTA', '#1a6b1a')}
+      {renderSecao('2. Custo das Vendas (CMV/CPV)', contasCusto, totalCusto, 'TOTAL CUSTOS', '#a00000')}
 
       <div className="print-section" style={{ pageBreakBefore: 'avoid' }}>
-        <h2 style={{ fontSize: '14px', fontWeight: 'bold', color: 'blue', marginBottom: '5px' }}>RESULTADO BRUTO</h2>
+        <h2 style={{ fontWeight: 'bold', color: '#1a3b8b', marginBottom: '6px' }}>RESULTADO BRUTO</h2>
         <table className="print-table">
           <tbody>
-            <tr style={{ fontWeight: 'bold', backgroundColor: '#e0e0e0' }}>
-              <td style={{ width: '75%' }}>RECEITA BRUTA - CUSTOS</td>
-              <td style={{ textAlign: 'right', width: '25%' }}>{formatarMoeda(totalReceita - totalCusto)}</td>
+            <tr className="linha-subtotal">
+              <td style={{ width: '75%' }}>RECEITA BRUTA (-) CUSTOS</td>
+              <td style={{ ...ESTILO_CELULA_NUMERICA, width: '25%' }}>{formatarMoedaImpressao(totalReceita - totalCusto)}</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      {renderSecao('3. DESPESAS OPERACIONAIS', contasDespesa, totalDespesa, 'TOTAL DESPESAS', 'red')}
+      {renderSecao('3. Despesas Operacionais', contasDespesa, totalDespesa, 'TOTAL DESPESAS', '#a00000')}
 
       <div className="print-section" style={{ pageBreakBefore: 'avoid' }}>
-        <h2 style={{ fontSize: '16px', fontWeight: 'bold', color: resultadoLiquido >= 0 ? 'green' : 'red', marginBottom: '5px' }}>RESULTADO LÍQUIDO DO EXERCÍCIO</h2>
+        <h2 style={{ fontWeight: 'bold', marginBottom: '6px' }}>RESULTADO LÍQUIDO DO EXERCÍCIO</h2>
         <table className="print-table">
           <tbody>
-            <tr style={{ fontWeight: 'bold', borderTop: '2px solid #000', backgroundColor: '#c0c0c0' }}>
-              <td style={{ width: '75%' }}>RESULTADO BRUTO - DESPESAS</td>
-              <td style={{ textAlign: 'right', width: '25%' }}>{formatarMoeda(resultadoLiquido)}</td>
+            <tr className="linha-total-geral">
+              <td style={{ width: '75%' }}>RESULTADO BRUTO (-) DESPESAS</td>
+              <td style={{ ...ESTILO_CELULA_NUMERICA, width: '25%', color: resultadoLiquido >= 0 ? '#1a3b8b' : '#b00000' }}>{formatarMoedaImpressao(resultadoLiquido)}</td>
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <div className="print-signatures">
+        <div className="print-signature-line">Assinatura do Contador</div>
+        <div className="print-signature-line">Assinatura da Empresa ({razaoSocial})</div>
       </div>
     </div>
   );

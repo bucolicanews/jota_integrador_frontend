@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { ESTILO_CELULA_NUMERICA, formatarCnpjImpressao, formatarDataImpressao, formatarMoedaImpressao } from './formatadores';
 
 export interface LinhaBalancete {
   codigo: string;
@@ -22,8 +23,6 @@ interface BalancetePrintProps {
   totalSaldoFinal: number;
 }
 
-const formatarMoeda = (valor: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor ?? 0);
-const formatarData = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR') : '—');
 // Simplificação: natureza derivada do sinal do saldo final (não a natureza contábil "de
 // origem" da conta, que exigiria o tipo da conta -- ativo/despesa são devedoras mesmo com
 // saldo positivo, passivo/receita credoras; aqui é só rótulo de leitura rápida no impresso).
@@ -37,10 +36,11 @@ const BalancetePrint = forwardRef<HTMLDivElement, BalancetePrintProps>(function 
     <div ref={ref} className="print-container">
       <div className="print-header">
         <div className="print-header-content">
-          <h1>BALANCETE DE VERIFICAÇÃO</h1>
-          <p>Empresa: {razaoSocial} -- CNPJ: {cnpj}</p>
-          <p>
-            Período: {formatarData(dataInicio)} - {formatarData(dataFim)} | Gerado em: {new Date().toLocaleString('pt-BR')}
+          <div className="razao-social">{razaoSocial}</div>
+          <div className="cnpj">CNPJ: {formatarCnpjImpressao(cnpj)}</div>
+          <h1>Balancete de Verificação</h1>
+          <p className="periodo">
+            Período: {formatarDataImpressao(dataInicio)} a {formatarDataImpressao(dataFim)} &nbsp;|&nbsp; Gerado em: {new Date().toLocaleString('pt-BR')}
           </p>
         </div>
       </div>
@@ -49,32 +49,32 @@ const BalancetePrint = forwardRef<HTMLDivElement, BalancetePrintProps>(function 
         <table className="print-table">
           <thead>
             <tr>
-              <th style={{ width: '10%' }}>Conta</th>
-              <th style={{ width: '25%' }}>Descrição</th>
-              <th style={{ width: '10%', textAlign: 'center' }}>Natureza</th>
-              <th style={{ width: '15%', textAlign: 'right' }}>Saldo Inicial</th>
-              <th style={{ width: '15%', textAlign: 'right' }}>Débito (Mês)</th>
-              <th style={{ width: '15%', textAlign: 'right' }}>Crédito (Mês)</th>
-              <th style={{ width: '10%', textAlign: 'right' }}>Saldo Final</th>
+              <th style={{ width: '9%' }}>Conta</th>
+              <th style={{ width: '31%' }}>Descrição</th>
+              <th style={{ width: '8%', textAlign: 'center' }}>Natureza</th>
+              <th style={{ width: '13%', textAlign: 'right' }}>Saldo Inicial</th>
+              <th style={{ width: '13%', textAlign: 'right' }}>Débito (Mês)</th>
+              <th style={{ width: '13%', textAlign: 'right' }}>Crédito (Mês)</th>
+              <th style={{ width: '13%', textAlign: 'right' }}>Saldo Final</th>
             </tr>
           </thead>
           <tbody>
             {linhas.map((c) => (
-              <tr key={c.codigo} style={{ fontWeight: c.sintetica ? 'bold' : 'normal', backgroundColor: c.sintetica ? '#f0f0f0' : 'white', fontSize: c.sintetica ? '10pt' : '9pt' }}>
-                <td style={{ paddingLeft: `${(c.nivel - 1) * 10}px` }}>{c.codigo}</td>
+              <tr key={c.codigo} className={c.sintetica ? 'linha-sintetica' : undefined}>
+                <td style={{ paddingLeft: `${8 + (c.nivel - 1) * 12}px` }}>{c.codigo}</td>
                 <td>{c.nome}</td>
                 <td style={{ textAlign: 'center', fontSize: '8pt' }}>{natureza(c.saldoFinal)}</td>
-                <td style={{ textAlign: 'right' }}>{formatarMoeda(c.saldoInicial)}</td>
-                <td style={{ textAlign: 'right', color: 'red' }}>{formatarMoeda(c.totalDebito)}</td>
-                <td style={{ textAlign: 'right', color: 'green' }}>{formatarMoeda(c.totalCredito)}</td>
-                <td style={{ textAlign: 'right', fontWeight: 'bold', color: c.saldoFinal < 0 ? 'red' : 'blue' }}>{formatarMoeda(c.saldoFinal)}</td>
+                <td style={ESTILO_CELULA_NUMERICA}>{formatarMoedaImpressao(c.saldoInicial)}</td>
+                <td style={{ ...ESTILO_CELULA_NUMERICA, color: '#a00000' }}>{formatarMoedaImpressao(c.totalDebito)}</td>
+                <td style={{ ...ESTILO_CELULA_NUMERICA, color: '#1a6b1a' }}>{formatarMoedaImpressao(c.totalCredito)}</td>
+                <td style={{ ...ESTILO_CELULA_NUMERICA, color: c.saldoFinal < 0 ? '#b00000' : '#1a3b8b' }}>{formatarMoedaImpressao(c.saldoFinal)}</td>
               </tr>
             ))}
-            <tr style={{ fontWeight: 'bold', borderTop: '2px solid #000', backgroundColor: '#c0c0c0' }}>
+            <tr className="linha-total-geral">
               <td colSpan={4}>TOTAIS GERAIS</td>
-              <td style={{ textAlign: 'right', color: 'red' }}>{formatarMoeda(totalDebito)}</td>
-              <td style={{ textAlign: 'right', color: 'green' }}>{formatarMoeda(totalCredito)}</td>
-              <td style={{ textAlign: 'right', color: 'blue' }}>{formatarMoeda(totalSaldoFinal)}</td>
+              <td style={{ ...ESTILO_CELULA_NUMERICA, color: '#a00000' }}>{formatarMoedaImpressao(totalDebito)}</td>
+              <td style={{ ...ESTILO_CELULA_NUMERICA, color: '#1a6b1a' }}>{formatarMoedaImpressao(totalCredito)}</td>
+              <td style={{ ...ESTILO_CELULA_NUMERICA, color: '#1a3b8b' }}>{formatarMoedaImpressao(totalSaldoFinal)}</td>
             </tr>
           </tbody>
         </table>

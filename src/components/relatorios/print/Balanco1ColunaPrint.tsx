@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
 import { LinhaBalanco } from './BalancoPatrimonialPrint';
+import { ESTILO_CELULA_NUMERICA, formatarCnpjImpressao, formatarDataImpressao, formatarMoedaImpressao } from './formatadores';
 
 interface Balanco1ColunaPrintProps {
   razaoSocial: string;
@@ -14,15 +15,12 @@ interface Balanco1ColunaPrintProps {
   resultadoLiquido: number;
 }
 
-const formatarMoeda = (valor: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor ?? 0);
-const formatarData = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR') : '—');
-
 function renderLinhas(linhas: LinhaBalanco[]) {
   return linhas.map((c) => (
-    <tr key={c.codigo} style={{ fontWeight: c.sintetica ? 'bold' : 'normal', backgroundColor: c.sintetica ? '#f0f0f0' : 'white', fontSize: c.sintetica ? '10pt' : '9pt' }}>
-      <td style={{ paddingLeft: `${(c.nivel - 1) * 10}px`, width: '20%' }}>{c.codigo}</td>
-      <td style={{ width: '55%' }}>{c.nome}</td>
-      <td style={{ textAlign: 'right', width: '25%', color: c.saldoFinal < 0 ? 'red' : 'inherit' }}>{formatarMoeda(c.saldoFinal)}</td>
+    <tr key={c.codigo} className={c.sintetica ? 'linha-sintetica' : undefined}>
+      <td style={{ paddingLeft: `${10 + (c.nivel - 1) * 14}px`, width: '15%' }}>{c.codigo}</td>
+      <td style={{ width: '60%' }}>{c.nome}</td>
+      <td style={{ ...ESTILO_CELULA_NUMERICA, width: '25%', color: c.saldoFinal < 0 ? '#b00000' : 'inherit' }}>{formatarMoedaImpressao(c.saldoFinal)}</td>
     </tr>
   ));
 }
@@ -31,9 +29,10 @@ function renderHeader(titulo: string, razaoSocial: string, cnpj: string, dataFim
   return (
     <div className="print-header">
       <div className="print-header-content">
+        <div className="razao-social">{razaoSocial}</div>
+        <div className="cnpj">CNPJ: {formatarCnpjImpressao(cnpj)}</div>
         <h1>{titulo}</h1>
-        <p>Empresa: {razaoSocial} -- CNPJ: {cnpj}</p>
-        <p>Data de Referência: {formatarData(dataFim)}</p>
+        <p className="periodo">Data de Referência: {formatarDataImpressao(dataFim)}</p>
       </div>
     </div>
   );
@@ -55,16 +54,16 @@ function renderTabela(titulo: string, linhas: LinhaBalanco[], total: number, rot
       <table className="print-table">
         <thead>
           <tr>
-            <th style={{ width: '20%' }}>Conta</th>
-            <th style={{ width: '55%' }}>Descrição</th>
+            <th style={{ width: '15%' }}>Conta</th>
+            <th style={{ width: '60%' }}>Descrição</th>
             <th style={{ width: '25%', textAlign: 'right' }}>Saldo Final</th>
           </tr>
         </thead>
         <tbody>
           {renderLinhas(linhas)}
-          <tr style={{ fontWeight: 'bold', borderTop: '2px solid #000', backgroundColor: '#e0e0e0' }}>
+          <tr className="linha-total-geral">
             <td colSpan={2}>{rotuloTotal}</td>
-            <td style={{ textAlign: 'right' }}>{formatarMoeda(total)}</td>
+            <td style={ESTILO_CELULA_NUMERICA}>{formatarMoedaImpressao(total)}</td>
           </tr>
         </tbody>
       </table>
@@ -86,17 +85,17 @@ const Balanco1ColunaPrint = forwardRef<HTMLDivElement, Balanco1ColunaPrintProps>
 ) {
   return (
     <div ref={ref} className="print-container">
-      {renderTabela('BALANÇO PATRIMONIAL - ATIVO', contasAtivo, totalAtivo, 'TOTAL DO ATIVO', razaoSocial, cnpj, dataFim, false)}
-      {renderTabela('BALANÇO PATRIMONIAL - PASSIVO', contasPassivo, totalPassivo, 'TOTAL DO PASSIVO', razaoSocial, cnpj, dataFim, true)}
-      {renderTabela('BALANÇO PATRIMONIAL - PATRIMÔNIO LÍQUIDO', contasPl, totalPatrimonioLiquido, 'TOTAL DO PATRIMÔNIO LÍQUIDO', razaoSocial, cnpj, dataFim, true)}
+      {renderTabela('Balanço Patrimonial -- Ativo', contasAtivo, totalAtivo, 'TOTAL DO ATIVO', razaoSocial, cnpj, dataFim, false)}
+      {renderTabela('Balanço Patrimonial -- Passivo', contasPassivo, totalPassivo, 'TOTAL DO PASSIVO', razaoSocial, cnpj, dataFim, true)}
+      {renderTabela('Balanço Patrimonial -- Patrimônio Líquido', contasPl, totalPatrimonioLiquido, 'TOTAL DO PATRIMÔNIO LÍQUIDO', razaoSocial, cnpj, dataFim, true)}
 
       <div className="print-section" style={{ pageBreakBefore: 'always' }}>
-        {renderHeader('RESULTADO DO EXERCÍCIO - RESUMO', razaoSocial, cnpj, dataFim)}
-        <table className="print-table" style={{ width: '50%' }}>
+        {renderHeader('Resultado do Exercício -- Resumo', razaoSocial, cnpj, dataFim)}
+        <table className="print-table" style={{ width: '60%' }}>
           <tbody>
-            <tr style={{ fontWeight: 'bold', borderTop: '2px solid #000' }}>
-              <th>RESULTADO LÍQUIDO ACUMULADO</th>
-              <td style={{ textAlign: 'right', color: resultadoLiquido >= 0 ? 'blue' : 'red' }}>{formatarMoeda(resultadoLiquido)}</td>
+            <tr className="linha-total-geral">
+              <th style={{ width: '70%', textAlign: 'left' }}>RESULTADO LÍQUIDO ACUMULADO</th>
+              <td style={{ ...ESTILO_CELULA_NUMERICA, color: resultadoLiquido >= 0 ? '#1a3b8b' : '#b00000' }}>{formatarMoedaImpressao(resultadoLiquido)}</td>
             </tr>
           </tbody>
         </table>
