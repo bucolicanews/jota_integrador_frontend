@@ -35,7 +35,7 @@ const CONFIGURACAO_PADRAO: ConfiguracaoEfdIcmsIpi = {
   inscricaoEstadual: null,
   indicadorAtividade: '1',
   indicadorPerfil: 'A',
-  codVersaoLeiaute: '',
+  codVersaoLeiaute: '020',
 };
 
 export default function SpedFiscal() {
@@ -183,7 +183,7 @@ export default function SpedFiscal() {
                   <Input
                     value={config.codVersaoLeiaute}
                     onChange={(e) => setConfig((c) => ({ ...c, codVersaoLeiaute: e.target.value }))}
-                    placeholder="Confirme na Tabela de Versão do Leiaute (Portal SPED)"
+                    placeholder="020 (vigente em 2026) -- confirme na Tabela de Versão do Leiaute (Portal SPED)"
                   />
                 </div>
 
