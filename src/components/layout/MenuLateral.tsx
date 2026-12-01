@@ -87,7 +87,7 @@ const SECOES_MENU: SecaoMenu[] = [
   {
     titulo: 'SPED',
     itens: [
-      { nome: 'SPED Fiscal', caminho: '#sped-fiscal', icone: FileArchive, emBreve: true },
+      { nome: 'SPED Fiscal', caminho: '/sped-fiscal', icone: FileArchive, recurso: 'notas_fiscais' },
       { nome: 'SPED Contábil (ECD)', caminho: '/sped-contabil', icone: FileArchive, modulo: 'relatorios', recurso: 'sped_contabil' },
       { nome: 'SPED Contribuições', caminho: '#sped-contribuicoes', icone: FileArchive, emBreve: true },
     ],
