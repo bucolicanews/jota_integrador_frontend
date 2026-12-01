@@ -24,30 +24,47 @@ interface BalancoPatrimonialPrintProps {
   paisagem?: boolean;
 }
 
-function renderLinhas(linhas: LinhaBalanco[]) {
+// Paisagem tem mais largura absoluta de sobra (A4 landscape), mesmo as duas tabelas ficando
+// lado a lado -- vale dar mais % pra coluna de código ali. Retrato (tabela em largura
+// cheia) continua com 16%, que já é suficiente.
+function renderLinhas(linhas: LinhaBalanco[], larguraCodigo: string, larguraNome: string) {
   return linhas.map((c) => (
     <tr key={c.codigo} className={c.sintetica ? 'linha-sintetica' : undefined}>
-      <td style={{ ...indentacaoCodigo(c.nivel), width: '16%' }}>{c.codigo}</td>
-      <td style={{ width: '59%' }}>{c.nome}</td>
+      <td style={{ ...indentacaoCodigo(c.nivel), width: larguraCodigo }}>{c.codigo}</td>
+      <td style={{ width: larguraNome }}>{c.nome}</td>
       <td style={{ ...ESTILO_CELULA_NUMERICA, width: '25%', color: c.saldoFinal < 0 ? '#b00000' : 'inherit' }}>{formatarMoedaImpressao(c.saldoFinal)}</td>
     </tr>
   ));
 }
 
-function Tabela({ titulo, cor, linhas, children }: { titulo: string; cor: string; linhas: LinhaBalanco[]; children: React.ReactNode }) {
+function Tabela({
+  titulo,
+  cor,
+  linhas,
+  paisagem,
+  children,
+}: {
+  titulo: string;
+  cor: string;
+  linhas: LinhaBalanco[];
+  paisagem?: boolean;
+  children: React.ReactNode;
+}) {
+  const larguraCodigo = paisagem ? '20%' : '16%';
+  const larguraNome = paisagem ? '55%' : '59%';
   return (
     <div>
       <h2 style={{ fontWeight: 'bold', color: cor, marginBottom: '6px' }}>{titulo}</h2>
       <table className="print-table">
         <thead>
           <tr>
-            <th style={{ width: '16%' }}>Conta</th>
-            <th style={{ width: '59%' }}>Descrição</th>
+            <th style={{ width: larguraCodigo }}>Conta</th>
+            <th style={{ width: larguraNome }}>Descrição</th>
             <th style={{ width: '25%', textAlign: 'right' }}>Saldo Final</th>
           </tr>
         </thead>
         <tbody>
-          {renderLinhas(linhas)}
+          {renderLinhas(linhas, larguraCodigo, larguraNome)}
           {children}
         </tbody>
       </table>
@@ -60,7 +77,7 @@ const BalancoPatrimonialPrint = forwardRef<HTMLDivElement, BalancoPatrimonialPri
   ref,
 ) {
   const ativo = (
-    <Tabela titulo="ATIVO" cor="#1a6b1a" linhas={contasAtivo}>
+    <Tabela titulo="ATIVO" cor="#1a6b1a" linhas={contasAtivo} paisagem={paisagem}>
       <tr className="linha-total-geral">
         <td colSpan={2}>TOTAL DO ATIVO</td>
         <td style={ESTILO_CELULA_NUMERICA}>{formatarMoedaImpressao(totalAtivo)}</td>
@@ -69,7 +86,7 @@ const BalancoPatrimonialPrint = forwardRef<HTMLDivElement, BalancoPatrimonialPri
   );
 
   const passivoPl = (
-    <Tabela titulo="PASSIVO E PATRIMÔNIO LÍQUIDO" cor="#a00000" linhas={contasPassivoPl}>
+    <Tabela titulo="PASSIVO E PATRIMÔNIO LÍQUIDO" cor="#a00000" linhas={contasPassivoPl} paisagem={paisagem}>
       <tr className="linha-subtotal">
         <td colSpan={2}>TOTAL DO PASSIVO</td>
         <td style={ESTILO_CELULA_NUMERICA}>{formatarMoedaImpressao(totalPassivo)}</td>

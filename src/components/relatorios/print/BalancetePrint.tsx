@@ -49,8 +49,8 @@ const BalancetePrint = forwardRef<HTMLDivElement, BalancetePrintProps>(function 
         <table className="print-table">
           <thead>
             <tr>
-              <th style={{ width: '11%' }}>Conta</th>
-              <th style={{ width: '29%' }}>Descrição</th>
+              <th style={{ width: '14%' }}>Conta</th>
+              <th style={{ width: '26%' }}>Descrição</th>
               <th style={{ width: '8%', textAlign: 'center' }}>Natureza</th>
               <th style={{ width: '13%', textAlign: 'right' }}>Saldo Inicial</th>
               <th style={{ width: '13%', textAlign: 'right' }}>Débito (Mês)</th>
