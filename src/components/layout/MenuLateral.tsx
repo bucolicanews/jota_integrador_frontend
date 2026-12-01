@@ -56,11 +56,68 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Geral',
     itens: [
       { nome: 'Painel', caminho: '/painel', icone: Home },
-      { nome: 'Tarefas', caminho: '/tarefas', icone: ClipboardList, modulo: 'tarefas', recurso: 'tarefas' },
       { nome: 'Carteira de Empresas', caminho: '/contabil/empresas', icone: LayoutDashboard, papeis: PAPEIS_CARTEIRA, recurso: 'carteira_empresas' },
       { nome: 'Minha Empresa', caminho: '/fiscal', icone: Building2, papeis: ['EMPRESARIO_DONO'] },
       { nome: 'Créditos', caminho: '/creditos', icone: Coins, papeis: ['EMPRESARIO_DONO'] },
       { nome: 'Minha Assinatura', caminho: '/minha-assinatura', icone: CreditCard, papeis: ['EMPRESARIO_DONO'] },
+    ],
+  },
+  // Tarefas saiu de "Geral" pra seção própria (ajuste fino de menu, 2026-12-01).
+  {
+    titulo: 'Tarefas',
+    itens: [
+      { nome: 'Tarefas', caminho: '/tarefas', icone: ClipboardList, modulo: 'tarefas', recurso: 'tarefas' },
+    ],
+  },
+  // Simples Nacional reúne as obrigações específicas desse regime -- DAS/CCMEI saíram da
+  // antiga seção "Fiscal" (ajuste fino de menu, 2026-12-01).
+  {
+    titulo: 'Simples Nacional',
+    itens: [
+      { nome: 'DAS', caminho: '/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
+      { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal', recurso: 'ccmei' },
+    ],
+  },
+  // NF-e/NFC-e (mercadoria) -- "Notas Fiscais" renomeado "NFe/NFC-e" pra distinguir de NFS-e
+  // (serviço), que tem seção própria ao lado.
+  {
+    titulo: 'Notas Fiscais',
+    itens: [
+      { nome: 'NFe/NFC-e', caminho: '/notas-fiscais', icone: FileStack, recurso: 'notas_fiscais' },
+    ],
+  },
+  // NFS-e (serviço) -- "Notas de Serviço" (recebidas/tomadas) e "Emissão de NFS-e" (emitidas
+  // pela própria empresa) juntas, separado de NF-e/NFC-e (mercadoria).
+  {
+    titulo: 'NFS-e',
+    itens: [
+      { nome: 'Serviços Tomados', caminho: '/notas-servico', icone: FileStack, recurso: 'notas_servico' },
+      { nome: 'Emitir NFS-e', caminho: '/nfse-emitidas', icone: FileStack, recurso: 'nfse_emissao' },
+    ],
+  },
+  // Fiscal agora só apuração + configuração -- DAS/CCMEI foram pra "Simples Nacional",
+  // Caixa Postal foi pra "Receita Federal" (ajuste fino de menu, 2026-12-01).
+  {
+    titulo: 'Fiscal',
+    itens: [
+      { nome: 'Apuração Tributária', caminho: '/apuracao-tributaria', icone: Scale, recurso: 'notas_fiscais' },
+      { nome: 'Configuração', caminho: '/contabil/configuracoes-fiscais', icone: Settings, papeis: PAPEIS_CARTEIRA, recurso: 'configuracoes_fiscais' },
+    ],
+  },
+  // Tudo que é correspondência/consulta direto com a Receita Federal -- Caixa Postal saiu
+  // de "Fiscal", Consulta CNPJ saiu de "Cadastro" (ajuste fino de menu, 2026-12-01).
+  {
+    titulo: 'Receita Federal',
+    itens: [
+      { nome: 'Caixa Postal', caminho: '/caixa-postal', icone: Inbox, modulo: 'fiscal', recurso: 'caixa_postal' },
+      { nome: 'Consulta CNPJ', caminho: '/contabil/consulta-cnpj', icone: Search, papeis: PAPEIS_CARTEIRA },
+    ],
+  },
+  // eSocial saiu de "Contabilidade" pra seção própria (ajuste fino de menu, 2026-12-01).
+  {
+    titulo: 'Folha de Pagamento',
+    itens: [
+      { nome: 'eSocial', caminho: '/esocial', icone: Upload, modulo: 'lancamentos', recurso: 'esocial' },
     ],
   },
   // Contabilidade reúne lançamento + todo relatório contábil (balancete/DRE/balanço/
@@ -71,7 +128,6 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Contabilidade',
     itens: [
       { nome: 'Lançamentos', caminho: '/lancamentos', icone: DollarSign, modulo: 'lancamentos', recurso: 'lancamentos' },
-      { nome: 'eSocial (Folha)', caminho: '/esocial', icone: Upload, modulo: 'lancamentos', recurso: 'esocial' },
       { nome: 'Balancete', caminho: '/relatorios/balancete', icone: FileTextIcon, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'DRE', caminho: '/relatorios/dre', icone: BarChart3, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'Balanço Patrimonial', caminho: '/relatorios/balanco', icone: Scale, modulo: 'relatorios', recurso: 'relatorios' },
@@ -102,27 +158,6 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'Contas a Receber', caminho: '/contas-a-receber', icone: HandCoins, modulo: 'contas_a_receber', recurso: 'contas_a_receber' },
     ],
   },
-  // Tudo que fala com o SERPRO em nome da empresa entra aqui -- mesmo módulo "fiscal"
-  // que já gate DAS e Caixa Postal (CCMEI, Procuração/Certificado etc entram aqui
-  // conforme forem ganhando tela própria).
-  {
-    titulo: 'Fiscal',
-    itens: [
-      { nome: 'DAS', caminho: '/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
-      { nome: 'Caixa Postal', caminho: '/caixa-postal', icone: Inbox, modulo: 'fiscal', recurso: 'caixa_postal' },
-      { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal', recurso: 'ccmei' },
-      { nome: 'Notas Fiscais', caminho: '/notas-fiscais', icone: FileStack, recurso: 'notas_fiscais' },
-      { nome: 'Notas de Serviço', caminho: '/notas-servico', icone: FileStack, recurso: 'notas_servico' },
-      { nome: 'Emissão de NFS-e', caminho: '/nfse-emitidas', icone: FileStack, recurso: 'nfse_emissao' },
-      { nome: 'Apuração Tributária', caminho: '/apuracao-tributaria', icone: Scale, recurso: 'notas_fiscais' },
-    ],
-  },
-  {
-    titulo: 'Configurações',
-    itens: [
-      { nome: 'Fiscais', caminho: '/contabil/configuracoes-fiscais', icone: Settings, papeis: PAPEIS_CARTEIRA, recurso: 'configuracoes_fiscais' },
-    ],
-  },
   // Banco separado de Caixa -- é conciliação/mapeamento bancário, não a visão de caixa
   // (contas a pagar/receber) nem a contábil.
   {
@@ -145,7 +180,6 @@ const SECOES_MENU: SecaoMenu[] = [
     itens: [
       { nome: 'Clientes', caminho: '/clientes', icone: Users, modulo: 'clientes', recurso: 'clientes' },
       { nome: 'Fornecedores', caminho: '/fornecedores', icone: Truck, modulo: 'fornecedores', recurso: 'fornecedores' },
-      { nome: 'Consulta CNPJ', caminho: '/contabil/consulta-cnpj', icone: Search, papeis: PAPEIS_CARTEIRA },
       { nome: 'Usuários', caminho: '/admin/usuarios', icone: UserCog, papeis: ['SUPER_ADMIN', 'CONTADOR_DONO'] },
       { nome: 'Usuários', caminho: '/admin/usuarios', icone: UserCog, papeis: ['EMPRESARIO_DONO'], modulo: 'usuarios' },
     ],
