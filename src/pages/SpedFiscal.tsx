@@ -15,6 +15,15 @@ const UFS = [
   'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
 ];
 
+// Tabela de Versão do Leiaute (registro 0000 campo COD_VER) -- códigos e vigências
+// confirmados contra as Notas Técnicas oficiais em sped.rfb.gov.br.
+const VERSOES_LEIAUTE = [
+  { valor: '018', rotulo: '018 -- NT 2023.001 (vigorou 2024)' },
+  { valor: '019', rotulo: '019 -- NT 2024.001 (vigorou 2025)' },
+  { valor: '020', rotulo: '020 -- NT 2025.001 (vigente em 2026)' },
+  { valor: '021', rotulo: '021 -- NT 2026.001 (vigora a partir de jan/2027)' },
+];
+
 function mesAnterior(): string {
   const d = new Date();
   d.setDate(1);
@@ -179,12 +188,22 @@ export default function SpedFiscal() {
                 </div>
 
                 <div>
-                  <Label>Código da versão do leiaute</Label>
-                  <Input
+                  <Label>Versão do leiaute</Label>
+                  <Select
                     value={config.codVersaoLeiaute}
-                    onChange={(e) => setConfig((c) => ({ ...c, codVersaoLeiaute: e.target.value }))}
-                    placeholder="020 (vigente em 2026) -- confirme na Tabela de Versão do Leiaute (Portal SPED)"
-                  />
+                    onValueChange={(valor) => setConfig((c) => ({ ...c, codVersaoLeiaute: valor }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {VERSOES_LEIAUTE.map((versao) => (
+                        <SelectItem key={versao.valor} value={versao.valor}>
+                          {versao.rotulo}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <Button onClick={aoSalvar} disabled={salvando}>
