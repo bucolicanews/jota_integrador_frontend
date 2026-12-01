@@ -24,6 +24,15 @@ const ATIVIDADES = [
   { valor: '9', rotulo: 'Outros' },
 ];
 
+// Tabela Versão (registro 0000 campo COD_VER), item 3.1.1 do Anexo Único do ADE Cofis nº
+// 34/2010 -- diferente da tabela do EFD ICMS/IPI, não conseguimos confirmar o valor vigente
+// atual contra fonte oficial (só "004" confirmado documentalmente, Guia Prático v1.27/2018).
+// "006" é o valor assumido no sistema desde a migration original, nunca confirmado.
+const VERSOES_LEIAUTE = [
+  { valor: '006', rotulo: '006 -- assumido no sistema (não confirmado, confira o ADE Cofis 34)' },
+  { valor: '004', rotulo: '004 -- confirmado vigente a partir de 2018 (Guia Prático v1.27)' },
+];
+
 function mesAnterior(): string {
   const d = new Date();
   d.setDate(1);
@@ -227,12 +236,22 @@ export default function SpedContribuicoes() {
                 </div>
 
                 <div>
-                  <Label>Código da versão do leiaute</Label>
-                  <Input
+                  <Label>Versão do leiaute</Label>
+                  <Select
                     value={config.codVersaoLeiaute}
-                    onChange={(e) => setConfig((c) => ({ ...c, codVersaoLeiaute: e.target.value }))}
-                    placeholder="Confirme na Tabela 3.1.1 (Portal SPED) -- valor não confirmado nesta versão"
-                  />
+                    onValueChange={(valor) => setConfig((c) => ({ ...c, codVersaoLeiaute: valor }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {VERSOES_LEIAUTE.map((versao) => (
+                        <SelectItem key={versao.valor} value={versao.valor}>
+                          {versao.rotulo}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <Button onClick={aoSalvar} disabled={salvando}>
