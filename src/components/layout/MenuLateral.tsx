@@ -89,7 +89,7 @@ const SECOES_MENU: SecaoMenu[] = [
     itens: [
       { nome: 'SPED Fiscal', caminho: '/sped-fiscal', icone: FileArchive, recurso: 'notas_fiscais' },
       { nome: 'SPED Contábil (ECD)', caminho: '/sped-contabil', icone: FileArchive, modulo: 'relatorios', recurso: 'sped_contabil' },
-      { nome: 'SPED Contribuições', caminho: '#sped-contribuicoes', icone: FileArchive, emBreve: true },
+      { nome: 'SPED Contribuições', caminho: '/sped-contribuicoes', icone: FileArchive, recurso: 'notas_fiscais' },
     ],
   },
   // Caixa separado de Contabilidade -- fluxo de caixa/contas a pagar/receber é operação

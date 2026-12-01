@@ -44,6 +44,7 @@ const ApuracaoTributaria = lazy(() => import('./pages/ApuracaoTributaria'));
 const Esocial = lazy(() => import('./pages/Esocial'));
 const SpedContabil = lazy(() => import('./pages/SpedContabil'));
 const SpedFiscal = lazy(() => import('./pages/SpedFiscal'));
+const SpedContribuicoes = lazy(() => import('./pages/SpedContribuicoes'));
 const Ccmei = lazy(() => import('./pages/Ccmei'));
 const CaixaPostal = lazy(() => import('./pages/CaixaPostal'));
 const Protocolos = lazy(() => import('./pages/Protocolos'));
@@ -375,6 +376,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <SpedFiscal />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/sped-contribuicoes"
+          element={
+            <RotaProtegida>
+              <SpedContribuicoes />
             </RotaProtegida>
           }
         />
