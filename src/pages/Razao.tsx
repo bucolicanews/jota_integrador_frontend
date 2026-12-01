@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react';
-import { BookOpen, Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { BookOpen, Loader2, Printer } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
+import { useImpressaoRelatorio } from '../hooks/useImpressaoRelatorio';
 import { obterRazao } from '../servicos/relatorios';
 import { listarPlanoContas } from '../servicos/planoContas';
+import { obterEmpresa } from '../servicos/empresas';
 import { showError } from '../utils/toast';
+import RazaoPrint from '../components/relatorios/print/RazaoPrint';
 
 const ROTULO_ORIGEM: Record<string, string> = {
   manual: 'Manual',
@@ -39,12 +43,16 @@ export default function Razao() {
   const [contaSelecionada, setContaSelecionada] = useState('todos');
   const [contasAnaliticas, setContasAnaliticas] = useState<any[]>([]);
   const [contas, setContas] = useState<any[] | null>(null);
+  const [empresa, setEmpresa] = useState<any | null>(null);
   const [carregando, setCarregando] = useState(false);
 
   useEffect(() => {
     if (!empresaId) return;
     listarPlanoContas(empresaId)
       .then((lista) => setContasAnaliticas(lista.filter((c: any) => !c.sintetica && c.ativa)))
+      .catch((erro) => showError(erro.message));
+    obterEmpresa(empresaId)
+      .then(setEmpresa)
       .catch((erro) => showError(erro.message));
   }, [empresaId]);
 
@@ -57,13 +65,33 @@ export default function Razao() {
       .finally(() => setCarregando(false));
   }, [empresaId, dataInicio, dataFim, contaSelecionada]);
 
+  const refImpressao = useRef<HTMLDivElement>(null);
+  const imprimir = useImpressaoRelatorio({ contentRef: refImpressao, titulo: `Livro Razão - ${dataInicio}-a-${dataFim}`, paisagem: true });
+
+  function aoImprimir() {
+    if (!dataInicio || !dataFim) {
+      showError('Selecione um período completo para imprimir.');
+      return;
+    }
+    if (!contas || contas.length === 0) {
+      showError('Nenhuma conta para imprimir.');
+      return;
+    }
+    imprimir();
+  }
+
   if (!empresaId) return null;
 
   return (
     <LayoutPrincipal>
-      <h1 className="mb-6 flex items-center text-2xl font-bold md:text-3xl">
-        <BookOpen className="mr-2 h-6 w-6" /> Livro Razão
-      </h1>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="flex items-center text-2xl font-bold md:text-3xl">
+          <BookOpen className="mr-2 h-6 w-6" /> Livro Razão
+        </h1>
+        <Button variant="outline" size="sm" onClick={aoImprimir} disabled={!contas}>
+          <Printer className="mr-2 h-4 w-4" /> Imprimir
+        </Button>
+      </div>
 
       <Card className="mb-6">
         <CardContent className="flex flex-col gap-4 pt-6 md:flex-row md:items-center">
@@ -152,6 +180,20 @@ export default function Razao() {
             </Card>
           ))}
       </div>
+
+      {contas && empresa && (
+        <div style={{ display: 'none' }}>
+          <RazaoPrint
+            ref={refImpressao}
+            razaoSocial={empresa.razaoSocial}
+            cnpj={empresa.cnpj}
+            dataInicio={dataInicio}
+            dataFim={dataFim}
+            contas={contas}
+            rotuloOrigem={ROTULO_ORIGEM}
+          />
+        </div>
+      )}
     </LayoutPrincipal>
   );
 }

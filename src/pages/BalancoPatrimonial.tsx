@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Loader2, Scale, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Loader2, Printer, Scale, XCircle } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import FiltroPeriodo from '../components/relatorios/FiltroPeriodo';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
+import { useImpressaoRelatorio } from '../hooks/useImpressaoRelatorio';
 import { obterBalancoPatrimonial } from '../servicos/relatorios';
 import { listarPlanoContas } from '../servicos/planoContas';
+import { obterEmpresa } from '../servicos/empresas';
 import { calcularNivel } from '../utils/hierarquiaContas';
 import { showError } from '../utils/toast';
+import BalancoPatrimonialPrint, { LinhaBalanco } from '../components/relatorios/print/BalancoPatrimonialPrint';
+import Balanco1ColunaPrint from '../components/relatorios/print/Balanco1ColunaPrint';
 
 const formatarMoeda = (valor: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor ?? 0);
 
@@ -59,15 +65,18 @@ export default function BalancoPatrimonial() {
   const [somenteComSaldo, setSomenteComSaldo] = useState(true);
   const [dados, setDados] = useState<any | null>(null);
   const [contas, setContas] = useState<any[]>([]);
+  const [empresa, setEmpresa] = useState<any | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [somenteComSaldoImpressao, setSomenteComSaldoImpressao] = useState(true);
 
   useEffect(() => {
     if (!empresaId || !dataFim) return;
     setCarregando(true);
-    Promise.all([obterBalancoPatrimonial(empresaId, dataFim), listarPlanoContas(empresaId)])
-      .then(([balanco, planoContas]) => {
+    Promise.all([obterBalancoPatrimonial(empresaId, dataFim), listarPlanoContas(empresaId), obterEmpresa(empresaId)])
+      .then(([balanco, planoContas, dadosEmpresa]) => {
         setDados(balanco);
         setContas(planoContas);
+        setEmpresa(dadosEmpresa);
       })
       .catch((erro) => showError(erro.message))
       .finally(() => setCarregando(false));
@@ -81,13 +90,55 @@ export default function BalancoPatrimonial() {
   const contasAtivo = filtrar('ativo');
   const contasPassivoPl = [...filtrar('passivo'), ...filtrar('patrimonio_liquido')];
 
+  const mapearLinha = (c: any): LinhaBalanco => ({
+    codigo: c.codigo,
+    nome: c.nome,
+    nivel: calcularNivel(c.contaId, mapaContas),
+    sintetica: Boolean(mapaContas.get(c.contaId)?.sintetica),
+    saldoFinal: c.saldoFinal,
+  });
+
+  const contasParaImpressao = (grupo: string) =>
+    (dados?.contas ?? [])
+      .filter((c: any) => c.grupo === grupo && (!somenteComSaldoImpressao || Math.abs(c.saldoFinal) >= 0.01 || mapaContas.get(c.contaId)?.sintetica))
+      .map(mapearLinha);
+
+  const ref2Colunas = useRef<HTMLDivElement>(null);
+  const ref1Coluna = useRef<HTMLDivElement>(null);
+  const imprimir2Colunas = useImpressaoRelatorio({ contentRef: ref2Colunas, titulo: `Balanço - ${dataFim}` });
+  const imprimir1Coluna = useImpressaoRelatorio({ contentRef: ref1Coluna, titulo: `Balanço - ${dataFim}` });
+
+  function aoImprimir(formato: '2colunas' | '1coluna', somenteComSaldoClicado: boolean) {
+    if (!dataFim) {
+      showError('Selecione uma data final.');
+      return;
+    }
+    setSomenteComSaldoImpressao(somenteComSaldoClicado);
+    setTimeout(() => (formato === '2colunas' ? imprimir2Colunas() : imprimir1Coluna()), 0);
+  }
+
   if (!empresaId) return null;
 
   return (
     <LayoutPrincipal>
-      <h1 className="mb-6 flex items-center text-2xl font-bold md:text-3xl">
-        <Scale className="mr-2 h-6 w-6" /> Balanço Patrimonial
-      </h1>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="flex items-center text-2xl font-bold md:text-3xl">
+          <Scale className="mr-2 h-6 w-6" /> Balanço Patrimonial
+        </h1>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" disabled={!dados}>
+              <Printer className="mr-2 h-4 w-4" /> Imprimir
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => aoImprimir('2colunas', false)}>2 Colunas (Completo)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => aoImprimir('2colunas', true)}>2 Colunas (Só Saldo)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => aoImprimir('1coluna', false)}>1 Coluna (Completo)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => aoImprimir('1coluna', true)}>1 Coluna (Só Saldo)</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       <Card className="mb-6">
         <CardContent className="flex flex-col gap-4 pt-6 md:flex-row md:items-center">
@@ -128,6 +179,36 @@ export default function BalancoPatrimonial() {
             </div>
           </div>
         </>
+      )}
+
+      {dados && empresa && (
+        <div style={{ display: 'none' }}>
+          <BalancoPatrimonialPrint
+            ref={ref2Colunas}
+            razaoSocial={empresa.razaoSocial}
+            cnpj={empresa.cnpj}
+            dataFim={dataFim}
+            contasAtivo={contasParaImpressao('ativo')}
+            contasPassivoPl={[...contasParaImpressao('passivo'), ...contasParaImpressao('patrimonio_liquido')]}
+            totalAtivo={dados.totalAtivo}
+            totalPassivo={dados.totalPassivo}
+            totalPassivoPl={dados.totalPassivoPl}
+            fechado={dados.fechado}
+          />
+          <Balanco1ColunaPrint
+            ref={ref1Coluna}
+            razaoSocial={empresa.razaoSocial}
+            cnpj={empresa.cnpj}
+            dataFim={dataFim}
+            contasAtivo={contasParaImpressao('ativo')}
+            contasPassivo={contasParaImpressao('passivo')}
+            contasPl={contasParaImpressao('patrimonio_liquido')}
+            totalAtivo={dados.totalAtivo}
+            totalPassivo={dados.totalPassivo}
+            totalPatrimonioLiquido={dados.totalPatrimonioLiquido}
+            resultadoLiquido={dados.resultadoLiquido}
+          />
+        </div>
       )}
     </LayoutPrincipal>
   );
