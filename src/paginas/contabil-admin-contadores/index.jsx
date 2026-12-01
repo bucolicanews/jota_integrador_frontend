@@ -22,7 +22,7 @@ import { validarCpfOuCnpj } from '../../utils/validarCpfOuCnpj';
 
 const ROTULO_TIPO = { humano: 'Escritório/Pessoa física', interno_jota: 'Interno JOTA' };
 
-// Mesmas 9 seções do MenuLateral (SECOES_MENU) -- só as 7 chaves que de fato são
+// Mesmas 10 seções do MenuLateral (SECOES_MENU) -- só as 8 chaves que de fato são
 // gateadas por módulo aparecem com badge; as demais seções não têm nenhum item com
 // `modulo:` (são núcleo ou gateadas só por papel), por isso ficam "sempre disponível".
 const GRUPOS_MODULO = [
@@ -30,6 +30,7 @@ const GRUPOS_MODULO = [
   { titulo: 'Escritório', chaves: [] },
   { titulo: 'Contabilidade', chaves: ['conciliacao_bancaria', 'bancos'] },
   { titulo: 'Fiscal', chaves: ['fiscal'] },
+  { titulo: 'SPED', chaves: ['sped'] },
   { titulo: 'Cadastros', chaves: [] },
   { titulo: 'Atendimento', chaves: ['protocolos'] },
   { titulo: 'Contratos & Societário', chaves: ['contratos', 'documentos_societarios'] },
@@ -42,6 +43,7 @@ const ROTULO_MODULO = {
   conciliacao_bancaria: 'Conciliação Bancária',
   bancos: 'Bancos',
   fiscal: 'Fiscal (DAS/Caixa Postal)',
+  sped: 'SPED (Fiscal/Contábil/Contribuições)',
   protocolos: 'Protocolos',
   contratos: 'Contratos',
   documentos_societarios: 'Documentos Societários',

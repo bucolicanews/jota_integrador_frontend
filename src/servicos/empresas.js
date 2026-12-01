@@ -17,6 +17,9 @@ export const corrigirCnpjEmpresa = (id, cnpj) => api.patch(`/empresas/${id}/cnpj
 export const transferirCarteiraEmpresa = (id, contadorId) => api.patch(`/empresas/${id}/contador`, { contadorId });
 export const atualizarModoAcessoSerpro = (id, modoAcessoSerpro) =>
   api.patch(`/empresas/${id}/modo-acesso-serpro`, { modoAcessoSerpro });
+// Override aditivo sobre planos.modulos (via assinatura) -- só admin, nunca revoga o que
+// o plano já concede, só soma. Mesmo padrão de atualizarModulosContador (servicos/contadores.js).
+export const atualizarModulosLiberadosEmpresa = (id, modulos) => api.patch(`/empresas/${id}/modulos-liberados`, { modulos });
 export const bloquearEmpresa = (id, motivo) => api.post(`/empresas/${id}/bloquear`, { motivo });
 export const desbloquearEmpresa = (id) => api.post(`/empresas/${id}/desbloquear`);
 

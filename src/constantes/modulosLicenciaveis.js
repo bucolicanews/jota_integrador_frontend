@@ -23,4 +23,6 @@ export const MODULOS_DISPONIVEIS = [
   { valor: 'contas_a_receber', rotulo: 'Contas a Receber' },
   { valor: 'plano_contas', rotulo: 'Plano de Contas' },
   { valor: 'tarefas', rotulo: 'Tarefas (quadro Kanban)' },
+  // Fiscal/Contábil/Contribuições juntos numa chave só (decisão 2026-12-01).
+  { valor: 'sped', rotulo: 'SPED (Fiscal/Contábil/Contribuições)' },
 ];

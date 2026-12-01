@@ -14,12 +14,14 @@ import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
 import {
   atualizarEmpresa,
   atualizarModoAcessoSerpro,
+  atualizarModulosLiberadosEmpresa,
   bloquearEmpresa,
   corrigirCnpjEmpresa,
   desbloquearEmpresa,
   obterEmpresa,
   transferirCarteiraEmpresa,
 } from '../../servicos/empresas';
+import { MODULOS_DISPONIVEIS } from '../../constantes/modulosLicenciaveis';
 import { listarContadores, obterContador } from '../../servicos/contadores';
 import { testarConexaoSerpro } from '../../servicos/acessoSerpro';
 import { notificarSaldoCreditosAtualizado } from '../../servicos/creditos';
@@ -55,11 +57,86 @@ const REGIMES_COM_DAS = ['mei', 'simples_nacional'];
 
 const PAPEIS_PLATAFORMA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'];
 
+/** Admin-only -- override aditivo sobre planos.modulos (via assinatura) desta empresa-
+ * cliente específica. Nunca revoga o que o plano já concede, só soma (ver
+ * empresa_tem_modulo no backend). Mesmo padrão visual de ModalModulosContador
+ * (contabil-admin-contadores/index.jsx), só que pra empresa-cliente, que não tinha
+ * nenhum override próprio antes (2026-12-01). */
+function ModalModulosEmpresa({ empresa, aoFechar, aoSalvar }) {
+  const [selecionados, setSelecionados] = useState(new Set(empresa.modulosLiberados ?? []));
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState(null);
+
+  function alternar(valor) {
+    setSelecionados((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(valor)) novo.delete(valor);
+      else novo.add(valor);
+      return novo;
+    });
+  }
+
+  async function aoConfirmar() {
+    setSalvando(true);
+    setErro(null);
+    try {
+      await atualizarModulosLiberadosEmpresa(empresa.id, Array.from(selecionados));
+      aoSalvar();
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message ?? 'Não foi possível salvar os módulos');
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
+        <h2 className="mb-1 text-lg font-semibold text-gray-900">Módulos liberados -- {empresa.razaoSocial}</h2>
+        <p className="mb-4 text-xs text-gray-500">
+          Soma ao que o plano desta empresa já libera -- não revoga nada do plano, só concede extra pontualmente.
+        </p>
+
+        <div className="space-y-1.5">
+          {MODULOS_DISPONIVEIS.map((modulo) => (
+            <label key={modulo.valor} className="flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={selecionados.has(modulo.valor)} onChange={() => alternar(modulo.valor)} />
+              {modulo.rotulo}
+            </label>
+          ))}
+        </div>
+
+        {erro && <p className="mt-3 text-sm text-red-600">{erro}</p>}
+
+        <div className="mt-5 flex gap-2">
+          <button
+            type="button"
+            onClick={aoFechar}
+            className="flex-1 rounded-md border border-gray-300 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={aoConfirmar}
+            disabled={salvando}
+            className="flex-1 rounded-md bg-blue-600 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {salvando ? 'Salvando...' : 'Salvar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ContabilEmpresaDetalhe() {
   const { id } = useParams();
   const navegar = useNavigate();
   const { usuario } = useSelector((state) => state.autenticacao);
   const ehSuperAdmin = usuario?.papel === 'SUPER_ADMIN';
+  const ehPlataforma = PAPEIS_PLATAFORMA.includes(usuario?.papel);
+  const [mostrandoModalModulos, setMostrandoModalModulos] = useState(false);
   const [contadores, setContadores] = useState([]);
   const [transferindoCarteira, setTransferindoCarteira] = useState(false);
   const [empresa, setEmpresa] = useState(null);
@@ -305,6 +382,15 @@ export default function ContabilEmpresaDetalhe() {
           >
             Plano de Contas
           </button>
+          {ehPlataforma && (
+            <button
+              type="button"
+              onClick={() => setMostrandoModalModulos(true)}
+              className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Módulos
+            </button>
+          )}
         </nav>
 
         <div className="mb-4 -mx-4 overflow-x-auto border-b border-gray-200 px-4 sm:mx-0 sm:px-0">
@@ -543,6 +629,17 @@ export default function ContabilEmpresaDetalhe() {
           </div>
         )}
       </div>
+
+      {mostrandoModalModulos && (
+        <ModalModulosEmpresa
+          empresa={empresa}
+          aoFechar={() => setMostrandoModalModulos(false)}
+          aoSalvar={() => {
+            setMostrandoModalModulos(false);
+            carregar();
+          }}
+        />
+      )}
     </LayoutPrincipal>
   );
 }

@@ -80,16 +80,15 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'Históricos', caminho: '/historicos', icone: ListChecks, modulo: 'historicos', recurso: 'historicos' },
     ],
   },
-  // As 3 obrigações SPED juntas numa aba só, pra visão de conjunto -- Fiscal e
-  // Contribuições ainda não têm tela própria (Contribuições já tem rota no backend,
-  // ver notas-fiscais.controller.ts; Fiscal/ICMS-IPI nem isso), ficam "em breve" em vez
-  // de somem ou virarem link morto.
+  // As 3 obrigações SPED juntas numa aba só, pra visão de conjunto -- gated por um módulo
+  // licenciável só ("sped", 2026-12-01), Fiscal/Contábil/Contribuições sempre liberados/
+  // revogados em conjunto, nunca granular por obrigação.
   {
     titulo: 'SPED',
     itens: [
-      { nome: 'SPED Fiscal', caminho: '/sped-fiscal', icone: FileArchive, recurso: 'notas_fiscais' },
-      { nome: 'SPED Contábil (ECD)', caminho: '/sped-contabil', icone: FileArchive, modulo: 'relatorios', recurso: 'sped_contabil' },
-      { nome: 'SPED Contribuições', caminho: '/sped-contribuicoes', icone: FileArchive, recurso: 'notas_fiscais' },
+      { nome: 'SPED Fiscal', caminho: '/sped-fiscal', icone: FileArchive, modulo: 'sped', recurso: 'notas_fiscais' },
+      { nome: 'SPED Contábil (ECD)', caminho: '/sped-contabil', icone: FileArchive, modulo: 'sped', recurso: 'sped_contabil' },
+      { nome: 'SPED Contribuições', caminho: '/sped-contribuicoes', icone: FileArchive, modulo: 'sped', recurso: 'notas_fiscais' },
     ],
   },
   // Caixa separado de Contabilidade -- fluxo de caixa/contas a pagar/receber é operação
