@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { ESTILO_CELULA_NUMERICA, formatarCnpjImpressao, formatarDataImpressao, formatarMoedaImpressao } from './formatadores';
+import { ESTILO_CELULA_NUMERICA, formatarCnpjImpressao, formatarDataImpressao, formatarMoedaImpressao, indentacaoCodigo } from './formatadores';
 
 export interface LinhaBalancete {
   codigo: string;
@@ -49,8 +49,8 @@ const BalancetePrint = forwardRef<HTMLDivElement, BalancetePrintProps>(function 
         <table className="print-table">
           <thead>
             <tr>
-              <th style={{ width: '9%' }}>Conta</th>
-              <th style={{ width: '31%' }}>Descrição</th>
+              <th style={{ width: '11%' }}>Conta</th>
+              <th style={{ width: '29%' }}>Descrição</th>
               <th style={{ width: '8%', textAlign: 'center' }}>Natureza</th>
               <th style={{ width: '13%', textAlign: 'right' }}>Saldo Inicial</th>
               <th style={{ width: '13%', textAlign: 'right' }}>Débito (Mês)</th>
@@ -61,7 +61,7 @@ const BalancetePrint = forwardRef<HTMLDivElement, BalancetePrintProps>(function 
           <tbody>
             {linhas.map((c) => (
               <tr key={c.codigo} className={c.sintetica ? 'linha-sintetica' : undefined}>
-                <td style={{ paddingLeft: `${8 + (c.nivel - 1) * 12}px` }}>{c.codigo}</td>
+                <td style={indentacaoCodigo(c.nivel)}>{c.codigo}</td>
                 <td>{c.nome}</td>
                 <td style={{ textAlign: 'center', fontSize: '8pt' }}>{natureza(c.saldoFinal)}</td>
                 <td style={ESTILO_CELULA_NUMERICA}>{formatarMoedaImpressao(c.saldoInicial)}</td>

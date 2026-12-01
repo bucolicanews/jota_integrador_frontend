@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { ESTILO_CELULA_NUMERICA, formatarCnpjImpressao, formatarDataImpressao, formatarMoedaImpressao } from './formatadores';
+import { ESTILO_CELULA_NUMERICA, formatarCnpjImpressao, formatarDataImpressao, formatarMoedaImpressao, indentacaoCodigo } from './formatadores';
 
 export interface LinhaBalanco {
   codigo: string;
@@ -27,8 +27,8 @@ interface BalancoPatrimonialPrintProps {
 function renderLinhas(linhas: LinhaBalanco[]) {
   return linhas.map((c) => (
     <tr key={c.codigo} className={c.sintetica ? 'linha-sintetica' : undefined}>
-      <td style={{ paddingLeft: `${10 + (c.nivel - 1) * 14}px`, width: '12%' }}>{c.codigo}</td>
-      <td style={{ width: '63%' }}>{c.nome}</td>
+      <td style={{ ...indentacaoCodigo(c.nivel), width: '16%' }}>{c.codigo}</td>
+      <td style={{ width: '59%' }}>{c.nome}</td>
       <td style={{ ...ESTILO_CELULA_NUMERICA, width: '25%', color: c.saldoFinal < 0 ? '#b00000' : 'inherit' }}>{formatarMoedaImpressao(c.saldoFinal)}</td>
     </tr>
   ));
@@ -41,8 +41,8 @@ function Tabela({ titulo, cor, linhas, children }: { titulo: string; cor: string
       <table className="print-table">
         <thead>
           <tr>
-            <th style={{ width: '12%' }}>Conta</th>
-            <th style={{ width: '63%' }}>Descrição</th>
+            <th style={{ width: '16%' }}>Conta</th>
+            <th style={{ width: '59%' }}>Descrição</th>
             <th style={{ width: '25%', textAlign: 'right' }}>Saldo Final</th>
           </tr>
         </thead>

@@ -12,3 +12,11 @@ export const formatarCnpjImpressao = (valor: string) => {
 /** Numérico/monetário: nunca quebra linha dentro da célula (table-layout:fixed + coluna
  * estreita + white-space normal faz "R$ 1.234,56" partir no meio, parecendo cortado). */
 export const ESTILO_CELULA_NUMERICA: CSSProperties = { textAlign: 'right', whiteSpace: 'nowrap' };
+
+/** Código da conta (ex: "1.1.01.001"): mesmo problema do valor monetário -- quebrava no
+ * meio do código dentro da coluna estreita + indentação por nível. Nunca quebra linha. */
+export const ESTILO_CELULA_CODIGO: CSSProperties = { whiteSpace: 'nowrap' };
+
+/** Indentação por nível da conta (nivel 1 = sem indent) -- menor que antes (8px, era
+ * 12-14px) pra sobrar mais espaço pro código em si em colunas estreitas. */
+export const indentacaoCodigo = (nivel: number) => ({ ...ESTILO_CELULA_CODIGO, paddingLeft: `${8 + (nivel - 1) * 8}px` });

@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { ESTILO_CELULA_NUMERICA, formatarCnpjImpressao, formatarDataImpressao, formatarMoedaImpressao } from './formatadores';
+import { ESTILO_CELULA_NUMERICA, formatarCnpjImpressao, formatarDataImpressao, formatarMoedaImpressao, indentacaoCodigo } from './formatadores';
 
 export interface LinhaDre {
   codigo: string;
@@ -26,7 +26,7 @@ interface DREPrintProps {
 function renderLinhas(linhas: LinhaDre[]) {
   return linhas.map((c) => (
     <tr key={c.codigo} className={c.sintetica ? 'linha-sintetica' : undefined}>
-      <td style={{ paddingLeft: `${10 + (c.nivel - 1) * 14}px`, width: '15%' }}>{c.codigo}</td>
+      <td style={{ ...indentacaoCodigo(c.nivel), width: '15%' }}>{c.codigo}</td>
       <td style={{ width: '60%' }}>{c.nome}</td>
       <td style={{ ...ESTILO_CELULA_NUMERICA, width: '25%', color: c.valorPeriodo < 0 ? '#b00000' : 'inherit' }}>{formatarMoedaImpressao(c.valorPeriodo)}</td>
     </tr>
