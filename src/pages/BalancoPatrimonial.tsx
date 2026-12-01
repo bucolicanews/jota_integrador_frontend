@@ -104,17 +104,21 @@ export default function BalancoPatrimonial() {
       .map(mapearLinha);
 
   const ref2Colunas = useRef<HTMLDivElement>(null);
+  const ref2ColunasPaisagem = useRef<HTMLDivElement>(null);
   const ref1Coluna = useRef<HTMLDivElement>(null);
   const imprimir2Colunas = useImpressaoRelatorio({ contentRef: ref2Colunas, titulo: `Balanço - ${dataFim}` });
+  const imprimir2ColunasPaisagem = useImpressaoRelatorio({ contentRef: ref2ColunasPaisagem, titulo: `Balanço - ${dataFim}`, paisagem: true });
   const imprimir1Coluna = useImpressaoRelatorio({ contentRef: ref1Coluna, titulo: `Balanço - ${dataFim}` });
 
-  function aoImprimir(formato: '2colunas' | '1coluna', somenteComSaldoClicado: boolean) {
+  const IMPRESSORAS = { '2colunas': imprimir2Colunas, '2colunas-paisagem': imprimir2ColunasPaisagem, '1coluna': imprimir1Coluna };
+
+  function aoImprimir(formato: keyof typeof IMPRESSORAS, somenteComSaldoClicado: boolean) {
     if (!dataFim) {
       showError('Selecione uma data final.');
       return;
     }
     setSomenteComSaldoImpressao(somenteComSaldoClicado);
-    setTimeout(() => (formato === '2colunas' ? imprimir2Colunas() : imprimir1Coluna()), 0);
+    setTimeout(() => IMPRESSORAS[formato](), 0);
   }
 
   if (!empresaId) return null;
@@ -132,8 +136,10 @@ export default function BalancoPatrimonial() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => aoImprimir('2colunas', false)}>2 Colunas (Completo)</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => aoImprimir('2colunas', true)}>2 Colunas (Só Saldo)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => aoImprimir('2colunas', false)}>2 Colunas - Retrato (Completo)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => aoImprimir('2colunas', true)}>2 Colunas - Retrato (Só Saldo)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => aoImprimir('2colunas-paisagem', false)}>2 Colunas - Paisagem (Completo)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => aoImprimir('2colunas-paisagem', true)}>2 Colunas - Paisagem (Só Saldo)</DropdownMenuItem>
             <DropdownMenuItem onClick={() => aoImprimir('1coluna', false)}>1 Coluna (Completo)</DropdownMenuItem>
             <DropdownMenuItem onClick={() => aoImprimir('1coluna', true)}>1 Coluna (Só Saldo)</DropdownMenuItem>
           </DropdownMenuContent>
@@ -194,6 +200,19 @@ export default function BalancoPatrimonial() {
             totalPassivo={dados.totalPassivo}
             totalPassivoPl={dados.totalPassivoPl}
             fechado={dados.fechado}
+          />
+          <BalancoPatrimonialPrint
+            ref={ref2ColunasPaisagem}
+            razaoSocial={empresa.razaoSocial}
+            cnpj={empresa.cnpj}
+            dataFim={dataFim}
+            contasAtivo={contasParaImpressao('ativo')}
+            contasPassivoPl={[...contasParaImpressao('passivo'), ...contasParaImpressao('patrimonio_liquido')]}
+            totalAtivo={dados.totalAtivo}
+            totalPassivo={dados.totalPassivo}
+            totalPassivoPl={dados.totalPassivoPl}
+            fechado={dados.fechado}
+            paisagem
           />
           <Balanco1ColunaPrint
             ref={ref1Coluna}

@@ -27,14 +27,16 @@ const ESTILO_BASE = `
   .print-section { margin-bottom: 18px; padding: 0; page-break-inside: avoid; }
   .print-section h2 { font-size: 11.5pt; }
 
-  .print-table { width: 100%; border-collapse: collapse; margin-top: 6px; table-layout: fixed; border: 1.5px solid #000; }
+  /* Sem grade completa (sem borda vertical entre colunas) -- só linha horizontal leve
+     separando cada linha, mais limpo, mais espaço de respiro pra coluna estreita. */
+  .print-table { width: 100%; border-collapse: collapse; margin-top: 6px; table-layout: fixed; }
   .print-table th, .print-table td {
-    border: 1px solid #555; padding: 6px 10px; text-align: left; font-size: 9.5pt;
+    border: none; border-bottom: 1px solid #ddd; padding: 5px 8px; text-align: left; font-size: 9.5pt;
     word-wrap: break-word; white-space: normal; line-height: 1.35;
   }
   .print-table thead th {
-    background-color: #e2e2e2; font-weight: bold; text-transform: uppercase; font-size: 8.5pt;
-    border-bottom: 1.5px solid #000; letter-spacing: 0.2px;
+    background-color: #e8e8e8; font-weight: bold; text-transform: uppercase; font-size: 8.5pt;
+    border-bottom: 2px solid #000; letter-spacing: 0.2px;
   }
   /* Subtotal (parcial de um grupo): traço simples. Total geral/final: traço duplo (convenção
      contábil de "fechamento de conta"), mais destaque visual. */
