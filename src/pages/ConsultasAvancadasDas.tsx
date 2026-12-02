@@ -11,24 +11,37 @@ import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { obterEmpresa } from '../servicos/empresas';
 import {
   atualizarBeneficioMei,
-  baixarComprovanteArrecadacao,
   consultarDividaAtivaMei,
   consultarUltimaDeclaracaoPgdasd,
   contarDocumentosArrecadacao,
+  emitirComprovanteArrecadacao,
   gerarDasCodigoBarrasMei,
+  listarHistoricoConsultaDas,
 } from '../servicos/das';
 import { executarComAvisoDeCredito } from '../servicos/creditos';
 import { showError, showSuccess } from '../utils/toast';
 
 const mesAtual = () => new Date().toISOString().slice(0, 7).replace('-', '');
 const anoAtual = () => String(new Date().getFullYear());
+const formatarDataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR');
+
+// idServico exatos do backend -- mesma chave usada em GET .../das/historico/:idServico.
+const ID_SERVICO = {
+  ultimaDeclaracao: 'CONSULTIMADECREC14',
+  codigoBarras: 'GERARDASCODBARRA22',
+  beneficio: 'ATUBENEFICIO23',
+  dividaAtiva: 'DIVIDAATIVA24',
+  comprovante: 'COMPARRECADACAO72',
+  contarDocumentos: 'CONTACONSDOCARRPG73',
+};
 
 /**
- * Página dedicada aos 6 serviços SERPRO "de gap" implementados em 2026-12-02
- * (CONSULTIMADECREC14, GERARDASCODBARRA22, ATUBENEFICIO23, DIVIDAATIVA24,
- * COMPARRECADACAO72, CONTACONSDOCARRPG73) -- não coube em Das.tsx (já com 700+ linhas,
- * ciclo de sync periódico) nem em Ccmei.tsx (sistema diferente). Nenhum confirmado
- * contra produção ainda, exceto CONSULTIMADECREC14 e CONTACONSDOCARRPG73.
+ * Página dedicada aos 6 serviços SERPRO "de gap" (CONSULTIMADECREC14, GERARDASCODBARRA22,
+ * ATUBENEFICIO23, DIVIDAATIVA24, COMPARRECADACAO72, CONTACONSDOCARRPG73) -- não coube em
+ * Das.tsx (já com 700+ linhas, ciclo de sync periódico) nem em Ccmei.tsx (sistema
+ * diferente). Cada consulta bem-sucedida fica salva (histórico pedido pelo usuário
+ * 2026-12-02, "pra não precisar rodar de novo") -- reabrir um item antigo da lista nunca
+ * chama o SERPRO, nunca gasta crédito de novo.
  */
 export default function ConsultasAvancadasDas() {
   const { empresaId, ehContador, ehPlataforma } = useEmpresaAtiva();
@@ -48,15 +61,20 @@ export default function ConsultasAvancadasDas() {
   // -- CONSULTIMADECREC14 --
   const [periodoDeclaracao, setPeriodoDeclaracao] = useState(mesAtual());
   const [consultandoDeclaracao, setConsultandoDeclaracao] = useState(false);
-  const [ultimaDeclaracao, setUltimaDeclaracao] = useState<any>(null);
+  const [historicoDeclaracao, setHistoricoDeclaracao] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!empresaId) return;
+    listarHistoricoConsultaDas(empresaId, ID_SERVICO.ultimaDeclaracao).then(setHistoricoDeclaracao).catch(() => setHistoricoDeclaracao([]));
+  }, [empresaId]);
 
   async function consultarUltimaDeclaracao() {
     if (!empresaId) return;
     setConsultandoDeclaracao(true);
-    setUltimaDeclaracao(null);
     try {
-      const { resultado } = await executarComAvisoDeCredito(empresaId, () => consultarUltimaDeclaracaoPgdasd(empresaId, periodoDeclaracao));
-      setUltimaDeclaracao(resultado);
+      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => consultarUltimaDeclaracaoPgdasd(empresaId, periodoDeclaracao));
+      setHistoricoDeclaracao((atual) => [registro, ...atual]);
+      if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
     } catch (erro: any) {
       showError(erro.message ?? 'Não foi possível consultar a última declaração');
     } finally {
@@ -64,25 +82,22 @@ export default function ConsultasAvancadasDas() {
     }
   }
 
-  function abrirPdfBase64(base64: string | null, nomeArquivo: string) {
-    if (!base64) return;
-    const aba = window.open('', '_blank');
-    if (!aba) return;
-    aba.document.write(`<iframe src="data:application/pdf;base64,${base64}" title="${nomeArquivo}" style="width:100%;height:100%;border:none"></iframe>`);
-  }
-
   // -- GERARDASCODBARRA22 --
   const [periodoCodBarras, setPeriodoCodBarras] = useState(mesAtual());
   const [gerandoCodBarras, setGerandoCodBarras] = useState(false);
-  const [dasCodBarras, setDasCodBarras] = useState<any>(null);
+  const [historicoCodBarras, setHistoricoCodBarras] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!empresaId || !ehMei) return;
+    listarHistoricoConsultaDas(empresaId, ID_SERVICO.codigoBarras).then(setHistoricoCodBarras).catch(() => setHistoricoCodBarras([]));
+  }, [empresaId, ehMei]);
 
   async function gerarCodigoBarras() {
     if (!empresaId) return;
     setGerandoCodBarras(true);
-    setDasCodBarras(null);
     try {
-      const { resultado, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => gerarDasCodigoBarrasMei(empresaId, periodoCodBarras));
-      setDasCodBarras(resultado);
+      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => gerarDasCodigoBarrasMei(empresaId, periodoCodBarras));
+      setHistoricoCodBarras((atual) => [registro, ...atual]);
       if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
     } catch (erro: any) {
       showError(erro.message ?? 'Não foi possível gerar o DAS');
@@ -96,7 +111,12 @@ export default function ConsultasAvancadasDas() {
   const [periodosBeneficio, setPeriodosBeneficio] = useState(mesAtual());
   const [indicadorBeneficio, setIndicadorBeneficio] = useState(true);
   const [atualizandoBeneficio, setAtualizandoBeneficio] = useState(false);
-  const [resultadoBeneficio, setResultadoBeneficio] = useState<any[]>([]);
+  const [historicoBeneficio, setHistoricoBeneficio] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!empresaId || !ehMei) return;
+    listarHistoricoConsultaDas(empresaId, ID_SERVICO.beneficio).then(setHistoricoBeneficio).catch(() => setHistoricoBeneficio([]));
+  }, [empresaId, ehMei]);
 
   async function atualizarBeneficio() {
     if (!empresaId) return;
@@ -106,11 +126,10 @@ export default function ConsultasAvancadasDas() {
       return;
     }
     setAtualizandoBeneficio(true);
-    setResultadoBeneficio([]);
     try {
       const infoBeneficio = periodos.map((periodoApuracao) => ({ periodoApuracao, indicadorBeneficio }));
-      const { resultado, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => atualizarBeneficioMei(empresaId, anoBeneficio, infoBeneficio));
-      setResultadoBeneficio(resultado);
+      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => atualizarBeneficioMei(empresaId, anoBeneficio, infoBeneficio));
+      setHistoricoBeneficio((atual) => [registro, ...atual]);
       if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
     } catch (erro: any) {
       showError(erro.message ?? 'Não foi possível atualizar o benefício');
@@ -122,15 +141,20 @@ export default function ConsultasAvancadasDas() {
   // -- DIVIDAATIVA24 --
   const [anoDivida, setAnoDivida] = useState(anoAtual());
   const [consultandoDivida, setConsultandoDivida] = useState(false);
-  const [divida, setDivida] = useState<any[] | null>(null);
+  const [historicoDivida, setHistoricoDivida] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!empresaId || !ehMei) return;
+    listarHistoricoConsultaDas(empresaId, ID_SERVICO.dividaAtiva).then(setHistoricoDivida).catch(() => setHistoricoDivida([]));
+  }, [empresaId, ehMei]);
 
   async function consultarDivida() {
     if (!empresaId) return;
     setConsultandoDivida(true);
-    setDivida(null);
     try {
-      const { resultado } = await executarComAvisoDeCredito(empresaId, () => consultarDividaAtivaMei(empresaId, anoDivida));
-      setDivida(resultado);
+      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => consultarDividaAtivaMei(empresaId, anoDivida));
+      setHistoricoDivida((atual) => [registro, ...atual]);
+      if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
     } catch (erro: any) {
       showError(erro.message ?? 'Não foi possível consultar a dívida ativa');
     } finally {
@@ -140,38 +164,56 @@ export default function ConsultasAvancadasDas() {
 
   // -- COMPARRECADACAO72 --
   const [numeroDocumentoComprovante, setNumeroDocumentoComprovante] = useState('');
-  const [baixandoComprovante, setBaixandoComprovante] = useState(false);
+  const [emitindoComprovante, setEmitindoComprovante] = useState(false);
+  const [historicoComprovante, setHistoricoComprovante] = useState<any[]>([]);
 
-  async function baixarComprovante() {
+  useEffect(() => {
+    if (!empresaId) return;
+    listarHistoricoConsultaDas(empresaId, ID_SERVICO.comprovante).then(setHistoricoComprovante).catch(() => setHistoricoComprovante([]));
+  }, [empresaId]);
+
+  async function emitirComprovante() {
     if (!empresaId || !numeroDocumentoComprovante) return;
-    setBaixandoComprovante(true);
+    setEmitindoComprovante(true);
     try {
-      const { resultado: blob, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => baixarComprovanteArrecadacao(empresaId, numeroDocumentoComprovante));
-      const url = URL.createObjectURL(blob as Blob);
-      window.open(url, '_blank', 'noopener,noreferrer');
+      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => emitirComprovanteArrecadacao(empresaId, numeroDocumentoComprovante));
+      setHistoricoComprovante((atual) => [registro, ...atual]);
+      if (registro.resultado?.comprovanteUrl) window.open(registro.resultado.comprovanteUrl, '_blank', 'noopener,noreferrer');
       if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
     } catch (erro: any) {
       showError(erro.message ?? 'Não foi possível emitir o comprovante');
     } finally {
-      setBaixandoComprovante(false);
+      setEmitindoComprovante(false);
     }
+  }
+
+  /** Reabre o PDF de um item antigo do histórico -- só regenera a signed URL, nunca chama o SERPRO de novo. */
+  async function reabrirComprovante(idServicoRegistro: string, registroId: string) {
+    if (!empresaId) return;
+    const lista = await listarHistoricoConsultaDas(empresaId, idServicoRegistro);
+    const item = lista.find((r: any) => r.id === registroId);
+    if (item?.resultado?.comprovanteUrl) window.open(item.resultado.comprovanteUrl, '_blank', 'noopener,noreferrer');
   }
 
   // -- CONTACONSDOCARRPG73 --
   const [dataInicioContagem, setDataInicioContagem] = useState('');
   const [dataFimContagem, setDataFimContagem] = useState('');
   const [contando, setContando] = useState(false);
-  const [quantidadeDocumentos, setQuantidadeDocumentos] = useState<number | null>(null);
+  const [historicoContagem, setHistoricoContagem] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!empresaId) return;
+    listarHistoricoConsultaDas(empresaId, ID_SERVICO.contarDocumentos).then(setHistoricoContagem).catch(() => setHistoricoContagem([]));
+  }, [empresaId]);
 
   async function contarDocumentos() {
     if (!empresaId) return;
     setContando(true);
-    setQuantidadeDocumentos(null);
     try {
-      const { resultado } = await executarComAvisoDeCredito(empresaId, () =>
+      const { resultado: registro } = await executarComAvisoDeCredito(empresaId, () =>
         contarDocumentosArrecadacao(empresaId, { dataInicio: dataInicioContagem || undefined, dataFim: dataFimContagem || undefined }),
       );
-      setQuantidadeDocumentos(typeof resultado === 'number' ? resultado : Number(resultado) || 0);
+      setHistoricoContagem((atual) => [registro, ...atual]);
     } catch (erro: any) {
       showError(erro.message ?? 'Não foi possível contar os documentos');
     } finally {
@@ -209,7 +251,7 @@ export default function ConsultasAvancadasDas() {
           </TabsList>
 
           <TabsContent value="ultima-declaracao">
-            <Card className="mt-4 max-w-xl">
+            <Card className="mt-4 max-w-2xl">
               <CardContent className="space-y-3 p-6">
                 <p className="text-sm text-muted-foreground">
                   Consulta a última declaração PGDAS-D transmitida pra um período, sem precisar saber o número do recibo de antemão.
@@ -224,20 +266,21 @@ export default function ConsultasAvancadasDas() {
                     Consultar
                   </Button>
                 </div>
-                {ultimaDeclaracao && (
-                  <div className="space-y-2 rounded-md border p-3 text-sm">
-                    <p>
-                      <span className="font-medium">Número da declaração:</span> {ultimaDeclaracao.numeroDeclaracao ?? '-'}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => abrirPdfBase64(ultimaDeclaracao.reciboPdfBase64, 'recibo.pdf')} disabled={!ultimaDeclaracao.reciboPdfBase64}>
-                        Ver recibo
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => abrirPdfBase64(ultimaDeclaracao.declaracaoPdfBase64, 'declaracao.pdf')} disabled={!ultimaDeclaracao.declaracaoPdfBase64}>
-                        Ver declaração
-                      </Button>
-                    </div>
-                    {ultimaDeclaracao.maed && <p className="text-xs text-muted-foreground">Há MAED (multa por atraso na entrega) pra este período.</p>}
+                {historicoDeclaracao.length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    <p className="text-xs font-medium text-muted-foreground">Consultas já feitas</p>
+                    {historicoDeclaracao.map((item) => (
+                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                        <div>
+                          <p>Nº {item.resultado.numeroDeclaracao ?? '-'} <span className="text-xs text-muted-foreground">({item.resultado.periodoApuracao})</span></p>
+                          <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {item.resultado.reciboUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.reciboUrl, '_blank', 'noopener,noreferrer')}>Ver recibo</Button>}
+                          {item.resultado.declaracaoUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.declaracaoUrl, '_blank', 'noopener,noreferrer')}>Ver declaração</Button>}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </CardContent>
@@ -246,7 +289,7 @@ export default function ConsultasAvancadasDas() {
 
           {ehMei && (
             <TabsContent value="codigo-barras">
-              <Card className="mt-4 max-w-xl">
+              <Card className="mt-4 max-w-2xl">
                 <CardContent className="space-y-3 p-6">
                   <p className="text-sm text-muted-foreground">
                     Gera o DAS do MEI só com código de barras (sem PDF) -- sempre consulta o SERPRO de novo, nunca cacheado.
@@ -261,11 +304,17 @@ export default function ConsultasAvancadasDas() {
                       Gerar
                     </Button>
                   </div>
-                  {dasCodBarras && (
-                    <div className="space-y-1 rounded-md border p-3 text-sm">
-                      <p><span className="font-medium">Vencimento:</span> {dasCodBarras.dataVencimento ?? '-'}</p>
-                      <p><span className="font-medium">Valor total:</span> {dasCodBarras.valorTotal ?? '-'}</p>
-                      <p className="break-all font-mono text-xs">{(dasCodBarras.codigoDeBarras ?? []).join(' ')}</p>
+                  {historicoCodBarras.length > 0 && (
+                    <div className="space-y-2 pt-2">
+                      <p className="text-xs font-medium text-muted-foreground">Já gerados</p>
+                      {historicoCodBarras.map((item) => (
+                        <div key={item.id} className="space-y-1 rounded-md border p-3 text-sm">
+                          <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
+                          <p><span className="font-medium">Vencimento:</span> {item.resultado.dataVencimento ?? '-'}</p>
+                          <p><span className="font-medium">Valor total:</span> {item.resultado.valorTotal ?? '-'}</p>
+                          <p className="break-all font-mono text-xs">{(item.resultado.codigoDeBarras ?? []).join(' ')}</p>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </CardContent>
@@ -275,7 +324,7 @@ export default function ConsultasAvancadasDas() {
 
           {ehMei && (
             <TabsContent value="beneficio">
-              <Card className="mt-4 max-w-xl">
+              <Card className="mt-4 max-w-2xl">
                 <CardContent className="space-y-3 p-6">
                   <p className="text-sm text-muted-foreground">Atualiza o indicador de benefício (ex: salário-maternidade) do MEI por período.</p>
                   <div className="flex flex-wrap items-end gap-2">
@@ -296,25 +345,33 @@ export default function ConsultasAvancadasDas() {
                       Atualizar
                     </Button>
                   </div>
-                  {resultadoBeneficio.length > 0 && (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Período</TableHead>
-                          <TableHead>Benefício</TableHead>
-                          <TableHead>Período agrupado</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {resultadoBeneficio.map((item, i) => (
-                          <TableRow key={i}>
-                            <TableCell>{item.periodoApuracaoOriginal}</TableCell>
-                            <TableCell>{item.indicadorBeneficio ? 'Sim' : 'Não'}</TableCell>
-                            <TableCell>{item.periodoApuracaoAgrupado ?? '-'}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                  {historicoBeneficio.length > 0 && (
+                    <div className="space-y-3 pt-2">
+                      <p className="text-xs font-medium text-muted-foreground">Já atualizados</p>
+                      {historicoBeneficio.map((item) => (
+                        <div key={item.id} className="space-y-2 rounded-md border p-3">
+                          <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)} -- ano {item.resultado.anoCalendario}</p>
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Período</TableHead>
+                                <TableHead>Benefício</TableHead>
+                                <TableHead>Período agrupado</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {(item.resultado.resultados ?? []).map((linha: any, i: number) => (
+                                <TableRow key={i}>
+                                  <TableCell>{linha.periodoApuracaoOriginal}</TableCell>
+                                  <TableCell>{linha.indicadorBeneficio ? 'Sim' : 'Não'}</TableCell>
+                                  <TableCell>{linha.periodoApuracaoAgrupado ?? '-'}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -323,7 +380,7 @@ export default function ConsultasAvancadasDas() {
 
           {ehMei && (
             <TabsContent value="divida-ativa">
-              <Card className="mt-4 max-w-xl">
+              <Card className="mt-4 max-w-2xl">
                 <CardContent className="space-y-3 p-6">
                   <p className="text-sm text-muted-foreground">Consulta a dívida ativa do MEI por ano-calendário.</p>
                   <div className="flex flex-wrap items-end gap-2">
@@ -336,33 +393,41 @@ export default function ConsultasAvancadasDas() {
                       Consultar
                     </Button>
                   </div>
-                  {divida && (
-                    divida.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">Nenhuma dívida ativa encontrada pra esse ano.</p>
-                    ) : (
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Período</TableHead>
-                            <TableHead>Tributo</TableHead>
-                            <TableHead>Valor</TableHead>
-                            <TableHead>Ente</TableHead>
-                            <TableHead>Situação</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {divida.map((item, i) => (
-                            <TableRow key={i}>
-                              <TableCell>{item.periodoApuracao}</TableCell>
-                              <TableCell>{item.tributo}</TableCell>
-                              <TableCell>{item.valor}</TableCell>
-                              <TableCell>{item.enteFederado}</TableCell>
-                              <TableCell>{item.situacaoDebito}</TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    )
+                  {historicoDivida.length > 0 && (
+                    <div className="space-y-3 pt-2">
+                      <p className="text-xs font-medium text-muted-foreground">Já consultados</p>
+                      {historicoDivida.map((item) => (
+                        <div key={item.id} className="space-y-2 rounded-md border p-3">
+                          <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)} -- ano {item.resultado.anoCalendario}</p>
+                          {(item.resultado.debitos ?? []).length === 0 ? (
+                            <p className="text-sm text-muted-foreground">Nenhuma dívida ativa encontrada.</p>
+                          ) : (
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead>Período</TableHead>
+                                  <TableHead>Tributo</TableHead>
+                                  <TableHead>Valor</TableHead>
+                                  <TableHead>Ente</TableHead>
+                                  <TableHead>Situação</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {item.resultado.debitos.map((linha: any, i: number) => (
+                                  <TableRow key={i}>
+                                    <TableCell>{linha.periodoApuracao}</TableCell>
+                                    <TableCell>{linha.tributo}</TableCell>
+                                    <TableCell>{linha.valor}</TableCell>
+                                    <TableCell>{linha.enteFederado}</TableCell>
+                                    <TableCell>{linha.situacaoDebito}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -370,7 +435,7 @@ export default function ConsultasAvancadasDas() {
           )}
 
           <TabsContent value="comprovante">
-            <Card className="mt-4 max-w-xl">
+            <Card className="mt-4 max-w-2xl">
               <CardContent className="space-y-3 p-6">
                 <p className="text-sm text-muted-foreground">Emite o comprovante de arrecadação em PDF a partir do número do documento de pagamento (PAGTOWEB).</p>
                 <div className="flex flex-wrap items-end gap-2">
@@ -378,17 +443,31 @@ export default function ConsultasAvancadasDas() {
                     <Label htmlFor="numero-documento-comprovante">Número do documento</Label>
                     <Input id="numero-documento-comprovante" value={numeroDocumentoComprovante} onChange={(e) => setNumeroDocumentoComprovante(e.target.value)} className="w-56" />
                   </div>
-                  <Button onClick={baixarComprovante} disabled={baixandoComprovante || !numeroDocumentoComprovante}>
-                    {baixandoComprovante ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  <Button onClick={emitirComprovante} disabled={emitindoComprovante || !numeroDocumentoComprovante}>
+                    {emitindoComprovante ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     Emitir comprovante
                   </Button>
                 </div>
+                {historicoComprovante.length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    <p className="text-xs font-medium text-muted-foreground">Já emitidos</p>
+                    {historicoComprovante.map((item) => (
+                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                        <div>
+                          <p>Documento {item.resultado.numeroDocumento}</p>
+                          <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
+                        </div>
+                        <Button size="sm" variant="outline" onClick={() => reabrirComprovante(ID_SERVICO.comprovante, item.id)}>Baixar</Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
 
           <TabsContent value="contar-documentos">
-            <Card className="mt-4 max-w-xl">
+            <Card className="mt-4 max-w-2xl">
               <CardContent className="space-y-3 p-6">
                 <p className="text-sm text-muted-foreground">Conta quantos documentos de arrecadação foram pagos num período (sem filtro de data, usa a janela padrão do SERPRO).</p>
                 <div className="flex flex-wrap items-end gap-2">
@@ -405,7 +484,18 @@ export default function ConsultasAvancadasDas() {
                     Contar
                   </Button>
                 </div>
-                {quantidadeDocumentos !== null && <p className="text-sm">Documentos pagos encontrados: <span className="font-medium">{quantidadeDocumentos}</span></p>}
+                {historicoContagem.length > 0 && (
+                  <div className="space-y-1 pt-2">
+                    <p className="text-xs font-medium text-muted-foreground">Já consultadas</p>
+                    {historicoContagem.map((item) => (
+                      <p key={item.id} className="text-sm">
+                        {formatarDataHora(item.criadoEm)}
+                        {(item.resultado.dataInicio || item.resultado.dataFim) && ` (${item.resultado.dataInicio ?? '...'} a ${item.resultado.dataFim ?? '...'})`}
+                        : <span className="font-medium">{item.resultado.quantidade ?? '-'}</span> documento(s)
+                      </p>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

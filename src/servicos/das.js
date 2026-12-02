@@ -66,9 +66,9 @@ export const atualizarBeneficioMei = (empresaId, anoCalendario, infoBeneficio) =
 export const consultarDividaAtivaMei = (empresaId, anoCalendario) =>
   api.get(`${base(empresaId)}/mei/divida-ativa?anoCalendario=${anoCalendario}`);
 
-// COMPARRECADACAO72 -- comprovante de arrecadação em PDF (resposta é o arquivo direto, não JSON).
-export const baixarComprovanteArrecadacao = (empresaId, numeroDocumento) =>
-  api.getArquivo(`${base(empresaId)}/pagtoweb/comprovante?numeroDocumento=${numeroDocumento}`);
+// COMPARRECADACAO72 -- comprovante de arrecadação em PDF, servido via signed URL (resultado.comprovanteUrl), nunca base64/blob direto.
+export const emitirComprovanteArrecadacao = (empresaId, numeroDocumento) =>
+  api.get(`${base(empresaId)}/pagtoweb/comprovante?numeroDocumento=${numeroDocumento}`);
 
 // CONTACONSDOCARRPG73 -- contagem de documentos de arrecadação pagos, com filtro opcional de período.
 export const contarDocumentosArrecadacao = (empresaId, filtro = {}) => {
@@ -78,3 +78,6 @@ export const contarDocumentosArrecadacao = (empresaId, filtro = {}) => {
   const qs = query.toString();
   return api.get(`${base(empresaId)}/pagtoweb/contar-documentos${qs ? `?${qs}` : ''}`);
 };
+
+// Histórico já salvo de qualquer um dos 6 serviços acima -- nunca chama o SERPRO, zero crédito.
+export const listarHistoricoConsultaDas = (empresaId, idServico) => api.get(`${base(empresaId)}/historico/${idServico}`);
