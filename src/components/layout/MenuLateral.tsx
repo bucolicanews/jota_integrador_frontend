@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
+import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useModulosLicenciados } from '../../hooks/useModulosLicenciados';
 import { listarPermissoesUsuario } from '../../servicos/usuarios';
@@ -76,6 +76,9 @@ const SECOES_MENU: SecaoMenu[] = [
     itens: [
       { nome: 'DAS', caminho: '/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
       { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal', recurso: 'ccmei' },
+      // CONSULTIMADECREC14/GERARDASCODBARRA22/ATUBENEFICIO23/DIVIDAATIVA24/COMPARRECADACAO72/
+      // CONTACONSDOCARRPG73 -- serviços de gap implementados em 2026-12-02, mesmo módulo "fiscal".
+      { nome: 'Consultas Avançadas', caminho: '/das/consultas-avancadas', icone: FileSearch, modulo: 'fiscal', recurso: 'das' },
     ],
   },
   // NF-e/NFC-e (mercadoria) -- "Notas Fiscais" renomeado "NFe/NFC-e" pra distinguir de NFS-e

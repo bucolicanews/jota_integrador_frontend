@@ -46,6 +46,7 @@ const SpedContabil = lazy(() => import('./pages/SpedContabil'));
 const SpedFiscal = lazy(() => import('./pages/SpedFiscal'));
 const SpedContribuicoes = lazy(() => import('./pages/SpedContribuicoes'));
 const Ccmei = lazy(() => import('./pages/Ccmei'));
+const ConsultasAvancadasDas = lazy(() => import('./pages/ConsultasAvancadasDas'));
 const CaixaPostal = lazy(() => import('./pages/CaixaPostal'));
 const Protocolos = lazy(() => import('./pages/Protocolos'));
 const Tarefas = lazy(() => import('./pages/Tarefas'));
@@ -392,6 +393,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <Ccmei />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/das/consultas-avancadas"
+          element={
+            <RotaProtegida>
+              <ConsultasAvancadasDas />
             </RotaProtegida>
           }
         />

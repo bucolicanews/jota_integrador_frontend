@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { Inbox, Loader2, RefreshCw } from 'lucide-react';
+import { Inbox, Loader2, MailSearch, RefreshCw } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
-import { listarMensagensCaixaPostal, marcarMensagemComoLida, obterDetalheMensagem, sincronizarCaixaPostal } from '../servicos/caixaPostal';
+import { consultarIndicadorMensagensNovas, listarMensagensCaixaPostal, marcarMensagemComoLida, obterDetalheMensagem, sincronizarCaixaPostal } from '../servicos/caixaPostal';
 import { executarComAvisoDeCredito } from '../servicos/creditos';
 import { showError } from '../utils/toast';
 
@@ -22,6 +22,7 @@ export default function CaixaPostal() {
   const [mensagens, setMensagens] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
+  const [consultandoIndicador, setConsultandoIndicador] = useState(false);
   const [mensagemCredito, setMensagemCredito] = useState<string | null>(null);
   const [mensagemSelecionada, setMensagemSelecionada] = useState<any | null>(null);
   const [conteudo, setConteudo] = useState<string | null>(null);
@@ -51,6 +52,23 @@ export default function CaixaPostal() {
       showError(erro.message);
     } finally {
       setSincronizando(false);
+    }
+  }
+
+  /** INNOVAMSG63 -- indicador rápido, não lista nem marca nada, só avisa se tem algo novo. */
+  async function consultarIndicador() {
+    if (!empresaId) return;
+    setConsultandoIndicador(true);
+    setMensagemCredito(null);
+    try {
+      const { resultado, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => consultarIndicadorMensagensNovas(empresaId));
+      const textos: Record<string, string> = { nenhuma: 'Nenhuma mensagem nova.', uma: 'Uma mensagem nova.', varias: 'Várias mensagens novas.' };
+      const base = textos[resultado.indicador] ?? 'Não foi possível determinar.';
+      setMensagemCredito(podeVerCredito ? `${base} ${gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`}` : base);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível consultar o indicador');
+    } finally {
+      setConsultandoIndicador(false);
     }
   }
 
@@ -86,9 +104,15 @@ export default function CaixaPostal() {
           <Inbox className="mr-2 h-6 w-6" /> Caixa Postal
           {naoLidas > 0 && <Badge variant="info" className="ml-3">{naoLidas} não lida{naoLidas > 1 ? 's' : ''}</Badge>}
         </h1>
-        <Button onClick={sincronizar} disabled={sincronizando} className="w-full sm:w-auto">
-          <RefreshCw className={`mr-2 h-4 w-4 ${sincronizando ? 'animate-spin' : ''}`} /> Sincronizar com a Receita Federal
-        </Button>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <Button variant="outline" onClick={consultarIndicador} disabled={consultandoIndicador} className="flex-1 sm:flex-none">
+            {consultandoIndicador ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MailSearch className="mr-2 h-4 w-4" />}
+            Tem mensagem nova?
+          </Button>
+          <Button onClick={sincronizar} disabled={sincronizando} className="flex-1 sm:flex-none">
+            <RefreshCw className={`mr-2 h-4 w-4 ${sincronizando ? 'animate-spin' : ''}`} /> Sincronizar com a Receita Federal
+          </Button>
+        </div>
       </div>
       {mensagemCredito && <p className="mb-4 text-sm font-medium text-muted-foreground">{mensagemCredito}</p>}
 

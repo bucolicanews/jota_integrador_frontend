@@ -49,3 +49,32 @@ export const gerarProvisaoDas = (empresaId, dasId) => api.post(`${base(empresaId
 // retificação formal). competencia no formato AAAA-MM-01.
 export const transmitirDeclaracaoPgdasd = (empresaId, competencia, dados = {}) =>
   api.post(`${base(empresaId)}/${competencia}/transmitir-declaracao`, dados);
+
+// CONSULTIMADECREC14 -- última declaração/recibo do PGDASD, sem precisar saber o período de antemão.
+export const consultarUltimaDeclaracaoPgdasd = (empresaId, periodoApuracao) =>
+  api.get(`${base(empresaId)}/pgdasd/ultima-declaracao?periodoApuracao=${periodoApuracao}`);
+
+// GERARDASCODBARRA22 -- DAS do MEI só com código de barras, sem PDF. Sempre gasta crédito (nunca cacheado).
+export const gerarDasCodigoBarrasMei = (empresaId, periodoApuracao, dataConsolidacao) =>
+  api.post(`${base(empresaId)}/mei/codigo-barras`, { periodoApuracao, ...(dataConsolidacao ? { dataConsolidacao } : {}) });
+
+// ATUBENEFICIO23 -- atualiza indicador de benefício do MEI por período (array de {periodoApuracao, indicadorBeneficio}).
+export const atualizarBeneficioMei = (empresaId, anoCalendario, infoBeneficio) =>
+  api.post(`${base(empresaId)}/mei/beneficio`, { anoCalendario, infoBeneficio });
+
+// DIVIDAATIVA24 -- dívida ativa do MEI por ano-calendário.
+export const consultarDividaAtivaMei = (empresaId, anoCalendario) =>
+  api.get(`${base(empresaId)}/mei/divida-ativa?anoCalendario=${anoCalendario}`);
+
+// COMPARRECADACAO72 -- comprovante de arrecadação em PDF (resposta é o arquivo direto, não JSON).
+export const baixarComprovanteArrecadacao = (empresaId, numeroDocumento) =>
+  api.getArquivo(`${base(empresaId)}/pagtoweb/comprovante?numeroDocumento=${numeroDocumento}`);
+
+// CONTACONSDOCARRPG73 -- contagem de documentos de arrecadação pagos, com filtro opcional de período.
+export const contarDocumentosArrecadacao = (empresaId, filtro = {}) => {
+  const query = new URLSearchParams();
+  if (filtro.dataInicio) query.set('dataInicio', filtro.dataInicio);
+  if (filtro.dataFim) query.set('dataFim', filtro.dataFim);
+  const qs = query.toString();
+  return api.get(`${base(empresaId)}/pagtoweb/contar-documentos${qs ? `?${qs}` : ''}`);
+};

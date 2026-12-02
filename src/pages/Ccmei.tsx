@@ -4,7 +4,7 @@ import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
-import { obterUrlCcmei } from '../servicos/ccmei';
+import { emitirCcmei, obterUrlCcmei } from '../servicos/ccmei';
 import { obterEmpresa } from '../servicos/empresas';
 import { executarComAvisoDeCredito } from '../servicos/creditos';
 import { showError } from '../utils/toast';
@@ -19,6 +19,7 @@ export default function Ccmei() {
   const podeVerCredito = ehContador || ehPlataforma;
   const [baixando, setBaixando] = useState(false);
   const [atualizando, setAtualizando] = useState(false);
+  const [emitindo, setEmitindo] = useState(false);
   const [mensagemCredito, setMensagemCredito] = useState<string | null>(null);
   // CCMEI é exclusivo de MEI (diferente do DAS, que também vale pra Simples Nacional) --
   // checagem via GET /empresas/:id (grátis, sem custo de SERPRO), nunca via
@@ -69,6 +70,27 @@ export default function Ccmei() {
     }
   }
 
+  /** EMITIRCCMEI121 -- emissão oficial, sempre gasta crédito (nunca cacheado, diferente de "Atualizar"). */
+  async function emitir() {
+    if (!empresaId) return;
+    const aba = window.open('', '_blank');
+    if (aba) aba.opener = null;
+    setEmitindo(true);
+    try {
+      const { resultado, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => emitirCcmei(empresaId));
+      if (aba) aba.location.href = resultado.url;
+      else window.open(resultado.url, '_blank', 'noopener,noreferrer');
+      if (podeVerCredito) {
+        setMensagemCredito(gasto > 0 ? `Emissão gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Não gastou crédito. Saldo atual: ${saldo}.`);
+      }
+    } catch (erro: any) {
+      aba?.close();
+      showError(erro.message ?? 'Não foi possível emitir o CCMEI');
+    } finally {
+      setEmitindo(false);
+    }
+  }
+
   if (!empresaId) {
     return (
       <LayoutPrincipal>
@@ -103,6 +125,10 @@ export default function Ccmei() {
                 <Button variant="outline" onClick={atualizar} disabled={atualizando}>
                   {atualizando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                   Atualizar
+                </Button>
+                <Button variant="outline" onClick={emitir} disabled={emitindo}>
+                  {emitindo ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileCheck2 className="mr-2 h-4 w-4" />}
+                  Emitir CCMEI (oficial)
                 </Button>
               </div>
               {mensagemCredito && <p className="text-xs text-muted-foreground">{mensagemCredito}</p>}
