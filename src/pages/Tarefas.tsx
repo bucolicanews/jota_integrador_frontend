@@ -426,7 +426,7 @@ function ColunaKanban({
   const ids = tarefas.map((tarefa) => tarefa.id);
 
   return (
-    <div className="flex w-72 shrink-0 flex-col rounded-md bg-muted/40 p-2">
+    <div className="flex w-full flex-col rounded-md bg-muted/40 p-2 sm:w-72 sm:shrink-0">
       <div className="mb-2 flex items-center justify-between px-1">
         <div className="flex items-center gap-1.5">
           <span className="text-sm font-semibold">{coluna.nome}</span>
@@ -1313,7 +1313,7 @@ export default function Tarefas() {
         </div>
       ) : visualizacao === 'kanban' ? (
         <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={aoSoltar}>
-          <div className="flex gap-3 overflow-x-auto pb-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:overflow-x-auto sm:pb-4">
             {quadroAtual.colunas.map((coluna: any) => (
               <ColunaKanban
                 key={coluna.id}
