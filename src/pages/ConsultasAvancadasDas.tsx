@@ -8,18 +8,26 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { obterEmpresa } from '../servicos/empresas';
 import {
   atualizarBeneficioMei,
+  consultarDetalhePagamentoParcelaMei,
   consultarDividaAtivaMei,
+  consultarParcelamentoMei,
   consultarUltimaDeclaracaoDasnSimei,
   consultarUltimaDeclaracaoPgdasd,
   contarDocumentosArrecadacao,
   emitirComprovanteArrecadacao,
   emitirDasExcessoDasnSimei,
   gerarDasCodigoBarrasMei,
+  gerarDasParcelamentoMei,
+  IDS_SERVICO_PARCELAMENTO_MEI,
   listarHistoricoConsultaDas,
+  listarParcelasParaGerarMei,
+  listarPedidosParcelamentoMei,
+  PROGRAMAS_PARCELAMENTO_MEI,
   transmitirDeclaracaoDasnSimei,
 } from '../servicos/das';
 import { executarComAvisoDeCredito } from '../servicos/creditos';
@@ -300,6 +308,102 @@ export default function ConsultasAvancadasDas() {
     }
   }
 
+  // -- Parcelamento MEI (PARCMEI/PARCMEI-ESP/PERTMEI/RELPMEI) --
+  const [programaParcelamento, setProgramaParcelamento] = useState('PARCMEI');
+  const [listandoPedidos, setListandoPedidos] = useState(false);
+  const [historicoPedidos, setHistoricoPedidos] = useState<any[]>([]);
+  const [listandoParcelas, setListandoParcelas] = useState(false);
+  const [historicoParcelas, setHistoricoParcelas] = useState<any[]>([]);
+  const [numeroParcelamentoConsulta, setNumeroParcelamentoConsulta] = useState('');
+  const [consultandoParcelamento, setConsultandoParcelamento] = useState(false);
+  const [historicoConsultaParcelamento, setHistoricoConsultaParcelamento] = useState<any[]>([]);
+  const [numeroParcelamentoDetalhe, setNumeroParcelamentoDetalhe] = useState('');
+  const [anoMesParcelaDetalhe, setAnoMesParcelaDetalhe] = useState(mesAtual());
+  const [consultandoDetalhe, setConsultandoDetalhe] = useState(false);
+  const [historicoDetalhe, setHistoricoDetalhe] = useState<any[]>([]);
+  const [parcelaParaEmitir, setParcelaParaEmitir] = useState(mesAtual());
+  const [gerandoDasParcelamento, setGerandoDasParcelamento] = useState(false);
+  const [historicoGerarDas, setHistoricoGerarDas] = useState<any[]>([]);
+
+  const idsServicoPrograma = (IDS_SERVICO_PARCELAMENTO_MEI as any)[programaParcelamento];
+
+  useEffect(() => {
+    if (!empresaId || !ehMei) return;
+    listarHistoricoConsultaDas(empresaId, idsServicoPrograma.pedidosParc).then(setHistoricoPedidos).catch(() => setHistoricoPedidos([]));
+    listarHistoricoConsultaDas(empresaId, idsServicoPrograma.parcelasParaGerar).then(setHistoricoParcelas).catch(() => setHistoricoParcelas([]));
+    listarHistoricoConsultaDas(empresaId, idsServicoPrograma.obterParc).then(setHistoricoConsultaParcelamento).catch(() => setHistoricoConsultaParcelamento([]));
+    listarHistoricoConsultaDas(empresaId, idsServicoPrograma.detPagtoParc).then(setHistoricoDetalhe).catch(() => setHistoricoDetalhe([]));
+    listarHistoricoConsultaDas(empresaId, idsServicoPrograma.gerarDas).then(setHistoricoGerarDas).catch(() => setHistoricoGerarDas([]));
+  }, [empresaId, ehMei, programaParcelamento]);
+
+  async function listarPedidos() {
+    if (!empresaId) return;
+    setListandoPedidos(true);
+    try {
+      const { resultado: registro } = await executarComAvisoDeCredito(empresaId, () => listarPedidosParcelamentoMei(empresaId, programaParcelamento));
+      setHistoricoPedidos((atual) => [registro, ...atual]);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível listar os pedidos de parcelamento');
+    } finally {
+      setListandoPedidos(false);
+    }
+  }
+
+  async function listarParcelas() {
+    if (!empresaId) return;
+    setListandoParcelas(true);
+    try {
+      const { resultado: registro } = await executarComAvisoDeCredito(empresaId, () => listarParcelasParaGerarMei(empresaId, programaParcelamento));
+      setHistoricoParcelas((atual) => [registro, ...atual]);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível listar as parcelas disponíveis');
+    } finally {
+      setListandoParcelas(false);
+    }
+  }
+
+  async function consultarParcelamento() {
+    if (!empresaId || !numeroParcelamentoConsulta) return;
+    setConsultandoParcelamento(true);
+    try {
+      const { resultado: registro } = await executarComAvisoDeCredito(empresaId, () => consultarParcelamentoMei(empresaId, programaParcelamento, numeroParcelamentoConsulta));
+      setHistoricoConsultaParcelamento((atual) => [registro, ...atual]);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível consultar o parcelamento');
+    } finally {
+      setConsultandoParcelamento(false);
+    }
+  }
+
+  async function consultarDetalhe() {
+    if (!empresaId || !numeroParcelamentoDetalhe) return;
+    setConsultandoDetalhe(true);
+    try {
+      const { resultado: registro } = await executarComAvisoDeCredito(empresaId, () =>
+        consultarDetalhePagamentoParcelaMei(empresaId, programaParcelamento, numeroParcelamentoDetalhe, anoMesParcelaDetalhe),
+      );
+      setHistoricoDetalhe((atual) => [registro, ...atual]);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível consultar o detalhe de pagamento');
+    } finally {
+      setConsultandoDetalhe(false);
+    }
+  }
+
+  async function gerarDasParcelamento() {
+    if (!empresaId) return;
+    setGerandoDasParcelamento(true);
+    try {
+      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => gerarDasParcelamentoMei(empresaId, programaParcelamento, parcelaParaEmitir));
+      setHistoricoGerarDas((atual) => [registro, ...atual]);
+      if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível gerar o DAS da parcela');
+    } finally {
+      setGerandoDasParcelamento(false);
+    }
+  }
+
   if (!empresaId) {
     return (
       <LayoutPrincipal>
@@ -326,6 +430,7 @@ export default function ConsultasAvancadasDas() {
             {ehMei && <TabsTrigger value="beneficio">Benefício</TabsTrigger>}
             {ehMei && <TabsTrigger value="divida-ativa">Dívida Ativa</TabsTrigger>}
             {ehMei && <TabsTrigger value="dasn-simei">Declaração Anual (DASN-SIMEI)</TabsTrigger>}
+            {ehMei && <TabsTrigger value="parcelamento-mei">Parcelamento MEI</TabsTrigger>}
             <TabsTrigger value="comprovante">Comprovante de Pagamento</TabsTrigger>
             <TabsTrigger value="contar-documentos">Contar Documentos Pagos</TabsTrigger>
           </TabsList>
@@ -600,6 +705,116 @@ export default function ConsultasAvancadasDas() {
                               <p>Valor total: {item.resultado.valorTotal ?? '-'}</p>
                               <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
                             </div>
+                            {item.resultado.documentoUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.documentoUrl, '_blank', 'noopener,noreferrer')}>Ver PDF</Button>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
+
+          {ehMei && (
+            <TabsContent value="parcelamento-mei">
+              <Card className="mt-4 max-w-2xl">
+                <CardContent className="space-y-4 p-6">
+                  <p className="text-sm text-muted-foreground">Parcelamento de dívidas do MEI (PARCMEI, PARCMEI-ESP, PERTMEI ou RELPMEI).</p>
+                  <div>
+                    <Label htmlFor="programa-parcelamento">Programa</Label>
+                    <Select value={programaParcelamento} onValueChange={setProgramaParcelamento}>
+                      <SelectTrigger id="programa-parcelamento" className="w-56">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PROGRAMAS_PARCELAMENTO_MEI.map((p) => (
+                          <SelectItem key={p} value={p}>{p}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2 rounded-md border p-3">
+                    <p className="text-sm font-medium">Pedidos de parcelamento</p>
+                    <Button size="sm" onClick={listarPedidos} disabled={listandoPedidos}>
+                      {listandoPedidos ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Listar
+                    </Button>
+                    {historicoPedidos.length > 0 && (
+                      <Table>
+                        <TableHeader><TableRow><TableHead>Número</TableHead><TableHead>Situação</TableHead><TableHead>Data do pedido</TableHead></TableRow></TableHeader>
+                        <TableBody>
+                          {historicoPedidos.flatMap((item) => (item.resultado.pedidos ?? []).map((p: any, i: number) => (
+                            <TableRow key={`${item.id}-${i}`}>
+                              <TableCell>{p.numero}</TableCell>
+                              <TableCell>{p.situacao}</TableCell>
+                              <TableCell>{p.dataDoPedido}</TableCell>
+                            </TableRow>
+                          )))}
+                        </TableBody>
+                      </Table>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 rounded-md border p-3">
+                    <p className="text-sm font-medium">Parcelas disponíveis pra gerar</p>
+                    <Button size="sm" onClick={listarParcelas} disabled={listandoParcelas}>
+                      {listandoParcelas ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Listar
+                    </Button>
+                    {historicoParcelas.length > 0 && (
+                      <div className="flex flex-wrap gap-2 text-sm">
+                        {historicoParcelas.flatMap((item) => (item.resultado.parcelas ?? []).map((p: any, i: number) => (
+                          <span key={`${item.id}-${i}`} className="rounded border px-2 py-1">{p.parcela}: {p.valor}</span>
+                        )))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 rounded-md border p-3">
+                    <p className="text-sm font-medium">Consultar parcelamento</p>
+                    <div className="flex flex-wrap items-end gap-2">
+                      <Input placeholder="Número do parcelamento" value={numeroParcelamentoConsulta} onChange={(e) => setNumeroParcelamentoConsulta(e.target.value)} className="w-48" />
+                      <Button size="sm" onClick={consultarParcelamento} disabled={consultandoParcelamento || !numeroParcelamentoConsulta}>
+                        {consultandoParcelamento ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Consultar
+                      </Button>
+                    </div>
+                    {historicoConsultaParcelamento.map((item) => (
+                      <pre key={item.id} className="overflow-x-auto rounded bg-muted p-2 text-xs">{JSON.stringify(item.resultado.parcelamento, null, 2)}</pre>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2 rounded-md border p-3">
+                    <p className="text-sm font-medium">Detalhe de pagamento de uma parcela</p>
+                    <div className="flex flex-wrap items-end gap-2">
+                      <Input placeholder="Número do parcelamento" value={numeroParcelamentoDetalhe} onChange={(e) => setNumeroParcelamentoDetalhe(e.target.value)} className="w-48" />
+                      <Input placeholder="AAAAMM" value={anoMesParcelaDetalhe} onChange={(e) => setAnoMesParcelaDetalhe(e.target.value)} className="w-28" />
+                      <Button size="sm" onClick={consultarDetalhe} disabled={consultandoDetalhe || !numeroParcelamentoDetalhe}>
+                        {consultandoDetalhe ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Consultar
+                      </Button>
+                    </div>
+                    {historicoDetalhe.map((item) => (
+                      <pre key={item.id} className="overflow-x-auto rounded bg-muted p-2 text-xs">{JSON.stringify(item.resultado.detalhe, null, 2)}</pre>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2 rounded-md border p-3">
+                    <p className="text-sm font-medium">Emitir DAS de uma parcela</p>
+                    <div className="flex flex-wrap items-end gap-2">
+                      <Input placeholder="AAAAMM" value={parcelaParaEmitir} onChange={(e) => setParcelaParaEmitir(e.target.value)} className="w-28" />
+                      <Button size="sm" onClick={gerarDasParcelamento} disabled={gerandoDasParcelamento}>
+                        {gerandoDasParcelamento ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Emitir
+                      </Button>
+                    </div>
+                    {historicoGerarDas.length > 0 && (
+                      <div className="space-y-2">
+                        {historicoGerarDas.map((item) => (
+                          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
+                            <span>Parcela {item.resultado.parcelaParaEmitir}</span>
                             {item.resultado.documentoUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.documentoUrl, '_blank', 'noopener,noreferrer')}>Ver PDF</Button>}
                           </div>
                         ))}

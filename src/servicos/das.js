@@ -91,3 +91,23 @@ export const consultarUltimaDeclaracaoDasnSimei = (empresaId, anoCalendario) =>
 
 // GERARDASEXCESSO153 -- DAS de excesso de receita bruta do MEI.
 export const emitirDasExcessoDasnSimei = (empresaId, anoCalendario) => api.post(`${base(empresaId)}/dasnsimei/das-excesso`, { anoCalendario });
+
+// Parcelamento MEI (PARCMEI/PARCMEI-ESP/PERTMEI/RELPMEI) -- mesmos 5 serviços em cada programa.
+export const listarPedidosParcelamentoMei = (empresaId, programa) => api.get(`${base(empresaId)}/parcelamento-mei/pedidos?programa=${programa}`);
+export const listarParcelasParaGerarMei = (empresaId, programa) => api.get(`${base(empresaId)}/parcelamento-mei/parcelas-para-gerar?programa=${programa}`);
+export const consultarParcelamentoMei = (empresaId, programa, numeroParcelamento) =>
+  api.get(`${base(empresaId)}/parcelamento-mei/consultar?programa=${programa}&numeroParcelamento=${numeroParcelamento}`);
+export const consultarDetalhePagamentoParcelaMei = (empresaId, programa, numeroParcelamento, anoMesParcela) =>
+  api.get(`${base(empresaId)}/parcelamento-mei/detalhe-pagamento?programa=${programa}&numeroParcelamento=${numeroParcelamento}&anoMesParcela=${anoMesParcela}`);
+export const gerarDasParcelamentoMei = (empresaId, programa, parcelaParaEmitir) =>
+  api.post(`${base(empresaId)}/parcelamento-mei/gerar-das`, { programa, parcelaParaEmitir });
+
+// Mesmo catálogo idSistema/idServico de src/das/dominio/parcelamento-mei.ts (backend) --
+// só pra saber qual idServico usar na lista de histórico por programa.
+export const IDS_SERVICO_PARCELAMENTO_MEI = {
+  PARCMEI: { gerarDas: 'GERARDAS201', parcelasParaGerar: 'PARCELASPARAGERAR202', pedidosParc: 'PEDIDOSPARC203', obterParc: 'OBTERPARC204', detPagtoParc: 'DETPAGTOPARC205' },
+  'PARCMEI-ESP': { gerarDas: 'GERARDAS211', parcelasParaGerar: 'PARCELASPARAGERAR212', pedidosParc: 'PEDIDOSPARC213', obterParc: 'OBTERPARC214', detPagtoParc: 'DETPAGTOPARC215' },
+  PERTMEI: { gerarDas: 'GERARDAS221', parcelasParaGerar: 'PARCELASPARAGERAR222', pedidosParc: 'PEDIDOSPARC223', obterParc: 'OBTERPARC224', detPagtoParc: 'DETPAGTOPARC225' },
+  RELPMEI: { gerarDas: 'GERARDAS231', parcelasParaGerar: 'PARCELASPARAGERAR232', pedidosParc: 'PEDIDOSPARC233', obterParc: 'OBTERPARC234', detPagtoParc: 'DETPAGTOPARC235' },
+};
+export const PROGRAMAS_PARCELAMENTO_MEI = ['PARCMEI', 'PARCMEI-ESP', 'PERTMEI', 'RELPMEI'];
