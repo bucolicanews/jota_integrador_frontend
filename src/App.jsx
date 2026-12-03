@@ -47,6 +47,9 @@ const SpedFiscal = lazy(() => import('./pages/SpedFiscal'));
 const SpedContribuicoes = lazy(() => import('./pages/SpedContribuicoes'));
 const Ccmei = lazy(() => import('./pages/Ccmei'));
 const ConsultasAvancadasDas = lazy(() => import('./pages/ConsultasAvancadasDas'));
+const MeiDas = lazy(() => import('./pages/MeiDas'));
+const MeiDeclaracaoAnual = lazy(() => import('./pages/MeiDeclaracaoAnual'));
+const MeiParcelamento = lazy(() => import('./pages/MeiParcelamento'));
 const CaixaPostal = lazy(() => import('./pages/CaixaPostal'));
 const Protocolos = lazy(() => import('./pages/Protocolos'));
 const Tarefas = lazy(() => import('./pages/Tarefas'));
@@ -401,6 +404,30 @@ export default function App() {
           element={
             <RotaProtegida>
               <ConsultasAvancadasDas />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/mei/das"
+          element={
+            <RotaProtegida>
+              <MeiDas />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/mei/declaracao-anual"
+          element={
+            <RotaProtegida>
+              <MeiDeclaracaoAnual />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/mei/parcelamento"
+          element={
+            <RotaProtegida>
+              <MeiParcelamento />
             </RotaProtegida>
           }
         />

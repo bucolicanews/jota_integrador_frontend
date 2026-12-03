@@ -70,15 +70,27 @@ const SECOES_MENU: SecaoMenu[] = [
     ],
   },
   // Simples Nacional reúne as obrigações específicas desse regime -- DAS/CCMEI saíram da
-  // antiga seção "Fiscal" (ajuste fino de menu, 2026-12-01).
+  // antiga seção "Fiscal" (ajuste fino de menu, 2026-12-01). CCMEI saiu de aqui pra "MEI"
+  // (módulo próprio, 2026-12-03) -- é exclusivo de MEI, não de Simples Nacional em geral.
   {
     titulo: 'Simples Nacional',
     itens: [
       { nome: 'DAS', caminho: '/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
-      { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal', recurso: 'ccmei' },
-      // CONSULTIMADECREC14/GERARDASCODBARRA22/ATUBENEFICIO23/DIVIDAATIVA24/COMPARRECADACAO72/
-      // CONTACONSDOCARRPG73 -- serviços de gap implementados em 2026-12-02, mesmo módulo "fiscal".
+      // CONSULTIMADECREC14/COMPARRECADACAO72/CONTACONSDOCARRPG73 -- os únicos 3 que
+      // sobraram aqui não são exclusivos de MEI (os exclusivos foram pra "MEI").
       { nome: 'Consultas Avançadas', caminho: '/das/consultas-avancadas', icone: FileSearch, modulo: 'fiscal', recurso: 'das' },
+    ],
+  },
+  // MEI (Microempreendedor Individual) -- módulo próprio em destaque, 2026-12-03: reúne
+  // TODA ferramenta exclusiva de MEI (CCMEI + PGMEI + DASN-SIMEI + parcelamento),
+  // antes espalhada entre "Simples Nacional" e "Consultas Avançadas".
+  {
+    titulo: 'MEI',
+    itens: [
+      { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal', recurso: 'ccmei' },
+      { nome: 'DAS do MEI', caminho: '/mei/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
+      { nome: 'Declaração Anual', caminho: '/mei/declaracao-anual', icone: FileSignature, modulo: 'fiscal', recurso: 'das' },
+      { nome: 'Parcelamento', caminho: '/mei/parcelamento', icone: HandCoins, modulo: 'fiscal', recurso: 'das' },
     ],
   },
   // NF-e/NFC-e (mercadoria) -- "Notas Fiscais" renomeado "NFe/NFC-e" pra distinguir de NFS-e
