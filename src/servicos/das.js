@@ -79,5 +79,15 @@ export const contarDocumentosArrecadacao = (empresaId, filtro = {}) => {
   return api.get(`${base(empresaId)}/pagtoweb/contar-documentos${qs ? `?${qs}` : ''}`);
 };
 
-// Histórico já salvo de qualquer um dos 6 serviços acima -- nunca chama o SERPRO, zero crédito.
+// Histórico já salvo de qualquer um dos serviços acima -- nunca chama o SERPRO, zero crédito.
 export const listarHistoricoConsultaDas = (empresaId, idServico) => api.get(`${base(empresaId)}/historico/${idServico}`);
+
+// TRANSDECLARACAO151 -- declaração anual do MEI (DASN-SIMEI). AÇÃO IRREVERSÍVEL, declaração fiscal real.
+export const transmitirDeclaracaoDasnSimei = (empresaId, dados) => api.post(`${base(empresaId)}/dasnsimei/transmitir-declaracao`, dados);
+
+// CONSULTIMADECREC152 -- declaração(ões) anual(is) do MEI já transmitida(s) num ano-calendário.
+export const consultarUltimaDeclaracaoDasnSimei = (empresaId, anoCalendario) =>
+  api.get(`${base(empresaId)}/dasnsimei/ultima-declaracao?anoCalendario=${anoCalendario}`);
+
+// GERARDASEXCESSO153 -- DAS de excesso de receita bruta do MEI.
+export const emitirDasExcessoDasnSimei = (empresaId, anoCalendario) => api.post(`${base(empresaId)}/dasnsimei/das-excesso`, { anoCalendario });

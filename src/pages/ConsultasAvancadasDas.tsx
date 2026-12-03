@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FileSearch, Loader2 } from 'lucide-react';
+import { AlertTriangle, FileSearch, Loader2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -7,16 +7,20 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { obterEmpresa } from '../servicos/empresas';
 import {
   atualizarBeneficioMei,
   consultarDividaAtivaMei,
+  consultarUltimaDeclaracaoDasnSimei,
   consultarUltimaDeclaracaoPgdasd,
   contarDocumentosArrecadacao,
   emitirComprovanteArrecadacao,
+  emitirDasExcessoDasnSimei,
   gerarDasCodigoBarrasMei,
   listarHistoricoConsultaDas,
+  transmitirDeclaracaoDasnSimei,
 } from '../servicos/das';
 import { executarComAvisoDeCredito } from '../servicos/creditos';
 import { showError, showSuccess } from '../utils/toast';
@@ -33,6 +37,9 @@ const ID_SERVICO = {
   dividaAtiva: 'DIVIDAATIVA24',
   comprovante: 'COMPARRECADACAO72',
   contarDocumentos: 'CONTACONSDOCARRPG73',
+  dasnSimeiTransmitir: 'TRANSDECLARACAO151',
+  dasnSimeiConsultar: 'CONSULTIMADECREC152',
+  dasnSimeiExcesso: 'GERARDASEXCESSO153',
 };
 
 /**
@@ -221,6 +228,78 @@ export default function ConsultasAvancadasDas() {
     }
   }
 
+  // -- DASNSIMEI (declaração anual MEI) --
+  const [anoDasnSimei, setAnoDasnSimei] = useState(anoAtual());
+  const [valorReceitaComercio, setValorReceitaComercio] = useState('0');
+  const [valorReceitaServico, setValorReceitaServico] = useState('0');
+  const [indicadorEmpregado, setIndicadorEmpregado] = useState(false);
+  const [dialogTransmitirAberto, setDialogTransmitirAberto] = useState(false);
+  const [confirmacaoAno, setConfirmacaoAno] = useState('');
+  const [transmitindoDeclaracaoAnual, setTransmitindoDeclaracaoAnual] = useState(false);
+  const [historicoTransmissaoAnual, setHistoricoTransmissaoAnual] = useState<any[]>([]);
+  const [consultandoDeclaracaoAnual, setConsultandoDeclaracaoAnual] = useState(false);
+  const [historicoConsultaAnual, setHistoricoConsultaAnual] = useState<any[]>([]);
+  const [emitindoExcesso, setEmitindoExcesso] = useState(false);
+  const [historicoExcesso, setHistoricoExcesso] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!empresaId || !ehMei) return;
+    listarHistoricoConsultaDas(empresaId, ID_SERVICO.dasnSimeiTransmitir).then(setHistoricoTransmissaoAnual).catch(() => setHistoricoTransmissaoAnual([]));
+    listarHistoricoConsultaDas(empresaId, ID_SERVICO.dasnSimeiConsultar).then(setHistoricoConsultaAnual).catch(() => setHistoricoConsultaAnual([]));
+    listarHistoricoConsultaDas(empresaId, ID_SERVICO.dasnSimeiExcesso).then(setHistoricoExcesso).catch(() => setHistoricoExcesso([]));
+  }, [empresaId, ehMei]);
+
+  async function confirmarTransmissaoAnual() {
+    if (!empresaId) return;
+    setTransmitindoDeclaracaoAnual(true);
+    try {
+      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () =>
+        transmitirDeclaracaoDasnSimei(empresaId, {
+          anoCalendario: anoDasnSimei,
+          valorReceitaComercio: Number(valorReceitaComercio),
+          valorReceitaServico: Number(valorReceitaServico),
+          indicadorEmpregado,
+        }),
+      );
+      setHistoricoTransmissaoAnual((atual) => [registro, ...atual]);
+      setDialogTransmitirAberto(false);
+      showSuccess('Declaração anual (DASN-SIMEI) transmitida pro SERPRO.');
+      if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível transmitir a declaração');
+    } finally {
+      setTransmitindoDeclaracaoAnual(false);
+    }
+  }
+
+  async function consultarDeclaracaoAnual() {
+    if (!empresaId) return;
+    setConsultandoDeclaracaoAnual(true);
+    try {
+      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => consultarUltimaDeclaracaoDasnSimei(empresaId, anoDasnSimei));
+      setHistoricoConsultaAnual((atual) => [registro, ...atual]);
+      if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível consultar a declaração');
+    } finally {
+      setConsultandoDeclaracaoAnual(false);
+    }
+  }
+
+  async function emitirExcesso() {
+    if (!empresaId) return;
+    setEmitindoExcesso(true);
+    try {
+      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => emitirDasExcessoDasnSimei(empresaId, anoDasnSimei));
+      setHistoricoExcesso((atual) => [registro, ...atual]);
+      if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível emitir o DAS de excesso');
+    } finally {
+      setEmitindoExcesso(false);
+    }
+  }
+
   if (!empresaId) {
     return (
       <LayoutPrincipal>
@@ -246,6 +325,7 @@ export default function ConsultasAvancadasDas() {
             {ehMei && <TabsTrigger value="codigo-barras">DAS (código de barras)</TabsTrigger>}
             {ehMei && <TabsTrigger value="beneficio">Benefício</TabsTrigger>}
             {ehMei && <TabsTrigger value="divida-ativa">Dívida Ativa</TabsTrigger>}
+            {ehMei && <TabsTrigger value="dasn-simei">Declaração Anual (DASN-SIMEI)</TabsTrigger>}
             <TabsTrigger value="comprovante">Comprovante de Pagamento</TabsTrigger>
             <TabsTrigger value="contar-documentos">Contar Documentos Pagos</TabsTrigger>
           </TabsList>
@@ -434,6 +514,103 @@ export default function ConsultasAvancadasDas() {
             </TabsContent>
           )}
 
+          {ehMei && (
+            <TabsContent value="dasn-simei">
+              <Card className="mt-4 max-w-2xl">
+                <CardContent className="space-y-4 p-6">
+                  <p className="text-sm text-muted-foreground">Declaração anual do MEI (DASN-SIMEI) -- transmitir, consultar e emitir DAS de excesso de receita bruta.</p>
+                  <div>
+                    <Label htmlFor="ano-dasn-simei">Ano-calendário (AAAA)</Label>
+                    <Input id="ano-dasn-simei" value={anoDasnSimei} onChange={(e) => setAnoDasnSimei(e.target.value)} className="w-24" />
+                  </div>
+
+                  <div className="space-y-3 rounded-md border p-3">
+                    <p className="text-sm font-medium">Transmitir declaração</p>
+                    <div className="flex flex-wrap items-end gap-2">
+                      <div>
+                        <Label htmlFor="receita-comercio">Receita bruta total -- comércio/indústria</Label>
+                        <Input id="receita-comercio" type="number" value={valorReceitaComercio} onChange={(e) => setValorReceitaComercio(e.target.value)} className="w-48" />
+                      </div>
+                      <div>
+                        <Label htmlFor="receita-servico">Receita bruta total -- serviço</Label>
+                        <Input id="receita-servico" type="number" value={valorReceitaServico} onChange={(e) => setValorReceitaServico(e.target.value)} className="w-48" />
+                      </div>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={indicadorEmpregado} onChange={(e) => setIndicadorEmpregado(e.target.checked)} />
+                        Teve empregado no ano
+                      </label>
+                    </div>
+                    <Button variant="destructive" onClick={() => { setConfirmacaoAno(''); setDialogTransmitirAberto(true); }}>
+                      Transmitir declaração anual
+                    </Button>
+                    {historicoTransmissaoAnual.length > 0 && (
+                      <div className="space-y-2 pt-2">
+                        <p className="text-xs font-medium text-muted-foreground">Já transmitidas</p>
+                        {historicoTransmissaoAnual.map((item) => (
+                          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
+                            <div>
+                              <p>Ano {item.resultado.anoCalendario} -- idDeclaração {item.resultado.idDeclaracao ?? '-'}</p>
+                              <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
+                            </div>
+                            {item.resultado.reciboUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.reciboUrl, '_blank', 'noopener,noreferrer')}>Ver recibo</Button>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-3 rounded-md border p-3">
+                    <p className="text-sm font-medium">Consultar declaração já transmitida</p>
+                    <Button onClick={consultarDeclaracaoAnual} disabled={consultandoDeclaracaoAnual}>
+                      {consultandoDeclaracaoAnual ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Consultar
+                    </Button>
+                    {historicoConsultaAnual.length > 0 && (
+                      <div className="space-y-2 pt-2">
+                        {historicoConsultaAnual.map((item) => (
+                          <div key={item.id} className="rounded-md border p-2 text-sm">
+                            <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)} -- ano {item.resultado.anoCalendario}</p>
+                            {(item.resultado.declaracoes ?? []).length === 0 ? (
+                              <p className="text-muted-foreground">Nenhuma declaração encontrada pra esse ano.</p>
+                            ) : (
+                              item.resultado.declaracoes.map((d: any, i: number) => (
+                                <div key={i} className="flex flex-wrap items-center justify-between gap-2 py-1">
+                                  <span>idDeclaração {d.idDeclaracao ?? '-'}</span>
+                                  {d.reciboUrl && <Button size="sm" variant="outline" onClick={() => window.open(d.reciboUrl, '_blank', 'noopener,noreferrer')}>Ver recibo</Button>}
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-3 rounded-md border p-3">
+                    <p className="text-sm font-medium">DAS de excesso de receita bruta</p>
+                    <Button onClick={emitirExcesso} disabled={emitindoExcesso}>
+                      {emitindoExcesso ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Emitir
+                    </Button>
+                    {historicoExcesso.length > 0 && (
+                      <div className="space-y-2 pt-2">
+                        {historicoExcesso.map((item) => (
+                          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
+                            <div>
+                              <p>Valor total: {item.resultado.valorTotal ?? '-'}</p>
+                              <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
+                            </div>
+                            {item.resultado.documentoUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.documentoUrl, '_blank', 'noopener,noreferrer')}>Ver PDF</Button>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
+
           <TabsContent value="comprovante">
             <Card className="mt-4 max-w-2xl">
               <CardContent className="space-y-3 p-6">
@@ -501,6 +678,33 @@ export default function ConsultasAvancadasDas() {
           </TabsContent>
         </Tabs>
       )}
+
+      <Dialog open={dialogTransmitirAberto} onOpenChange={setDialogTransmitirAberto}>
+        <DialogContent className="max-w-md md:max-w-[85%]">
+          <DialogHeader>
+            <DialogTitle>Transmitir declaração anual (DASN-SIMEI) -- ano {anoDasnSimei}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+              <AlertTriangle className="mr-1 inline h-4 w-4" /> Isso transmite a declaração anual oficial do MEI pra Receita Federal. Não há como desfazer.
+              Confira os valores antes de prosseguir.
+            </p>
+            <div className="rounded-md border p-3 text-sm">
+              <p>Receita comércio/indústria: {valorReceitaComercio}</p>
+              <p>Receita serviço: {valorReceitaServico}</p>
+              <p>Teve empregado: {indicadorEmpregado ? 'Sim' : 'Não'}</p>
+            </div>
+            <div>
+              <Label htmlFor="confirmacao-ano">Digite o ano ({anoDasnSimei}) pra confirmar</Label>
+              <Input id="confirmacao-ano" value={confirmacaoAno} onChange={(e) => setConfirmacaoAno(e.target.value)} className="w-32" />
+            </div>
+            <Button variant="destructive" disabled={confirmacaoAno !== anoDasnSimei || transmitindoDeclaracaoAnual} onClick={confirmarTransmissaoAnual}>
+              {transmitindoDeclaracaoAnual ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Confirmar transmissão
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </LayoutPrincipal>
   );
 }
