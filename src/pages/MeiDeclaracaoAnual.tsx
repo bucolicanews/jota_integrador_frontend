@@ -3,6 +3,7 @@ import { AlertTriangle, FileSignature, Loader2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import BarraAcoesFixaMobile from '../components/layout/BarraAcoesFixaMobile';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,9 +20,11 @@ const formatarDataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 const ID_SERVICO = { transmitir: 'TRANSDECLARACAO151', consultar: 'CONSULTIMADECREC152', excesso: 'GERARDASEXCESSO153' };
 
 /**
- * DASN-SIMEI (declaração anual do MEI) -- módulo MEI. A ação principal (Transmitir) é a
- * única AÇÃO IRREVERSÍVEL da página, por isso ganha um CTA fixo no rodapé no mobile
- * (`BarraAcoesFixaMobile`) além do botão inline no card -- sempre alcançável sem rolar.
+ * DASN-SIMEI (declaração anual do MEI) -- módulo MEI, 3 abas (Transmitir/Consultar/DAS de
+ * excesso), mesmo padrão de MeiDas.tsx/MeiParcelamento.tsx. Transmitir é a única AÇÃO
+ * IRREVERSÍVEL da página, por isso ganha um CTA fixo no rodapé no mobile
+ * (`BarraAcoesFixaMobile`) além do botão inline -- sempre alcançável sem rolar, não
+ * importa qual aba está aberta.
  */
 export default function MeiDeclaracaoAnual() {
   const { empresaId, ehContador, ehPlataforma } = useEmpresaAtiva();
@@ -130,113 +133,123 @@ export default function MeiDeclaracaoAnual() {
       ) : naoAplicavel ? (
         <p className="text-sm text-muted-foreground">Este módulo é aplicável apenas a empresas MEI.</p>
       ) : (
-      <>
-      {/* pb-24: reserva espaço pra BarraAcoesFixaMobile não cobrir o último card no mobile. */}
-      <div className="pb-24 md:pb-0">
-        <div className="max-w-2xl space-y-4">
-          <div>
-            <Label htmlFor="ano-dasn-simei">Ano-calendário (AAAA)</Label>
-            <Input id="ano-dasn-simei" value={anoDasnSimei} onChange={(e) => setAnoDasnSimei(e.target.value)} className="w-24" />
+        <>
+          {/* pb-24: reserva espaço pra BarraAcoesFixaMobile não cobrir o último card no mobile. */}
+          <div className="pb-24 md:pb-0">
+            <div className="mb-4 max-w-2xl">
+              <Label htmlFor="ano-dasn-simei">Ano-calendário (AAAA)</Label>
+              <Input id="ano-dasn-simei" value={anoDasnSimei} onChange={(e) => setAnoDasnSimei(e.target.value)} className="w-24" />
+            </div>
+
+            <Tabs defaultValue="transmitir" className="w-full">
+              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+                <TabsTrigger value="transmitir">Transmitir Declaração</TabsTrigger>
+                <TabsTrigger value="consultar">Consultar Declarações</TabsTrigger>
+                <TabsTrigger value="excesso">DAS de Excesso de Receita Bruta</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="transmitir">
+                <Card className="mt-4 max-w-2xl">
+                  <CardContent className="space-y-3 p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
+                      <div className="min-w-0 flex-1 sm:flex-none">
+                        <Label htmlFor="receita-comercio">Receita bruta total -- comércio/indústria</Label>
+                        <Input id="receita-comercio" type="number" value={valorReceitaComercio} onChange={(e) => setValorReceitaComercio(e.target.value)} className="w-full sm:w-48" />
+                      </div>
+                      <div className="min-w-0 flex-1 sm:flex-none">
+                        <Label htmlFor="receita-servico">Receita bruta total -- serviço</Label>
+                        <Input id="receita-servico" type="number" value={valorReceitaServico} onChange={(e) => setValorReceitaServico(e.target.value)} className="w-full sm:w-48" />
+                      </div>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={indicadorEmpregado} onChange={(e) => setIndicadorEmpregado(e.target.checked)} />
+                        Teve empregado no ano
+                      </label>
+                    </div>
+                    <Button variant="destructive" className="w-full sm:w-auto" onClick={() => { setConfirmacaoAno(''); setDialogTransmitirAberto(true); }}>
+                      Transmitir declaração anual
+                    </Button>
+                    {historicoTransmissaoAnual.length > 0 && (
+                      <div className="space-y-2 pt-2">
+                        <p className="text-xs font-medium text-muted-foreground">Já transmitidas</p>
+                        {historicoTransmissaoAnual.map((item) => (
+                          <div key={item.id} className="flex flex-col gap-2 rounded-md border p-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                              <p className="break-words">Ano {item.resultado.anoCalendario} -- idDeclaração {item.resultado.idDeclaracao ?? '-'}</p>
+                              <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
+                            </div>
+                            {item.resultado.reciboUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.reciboUrl, '_blank', 'noopener,noreferrer')}>Ver recibo</Button>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="consultar">
+                <Card className="mt-4 max-w-2xl">
+                  <CardContent className="space-y-3 p-4">
+                    <Button onClick={consultarDeclaracaoAnual} disabled={consultandoDeclaracaoAnual} className="w-full sm:w-auto">
+                      {consultandoDeclaracaoAnual ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Consultar
+                    </Button>
+                    {historicoConsultaAnual.length > 0 && (
+                      <div className="space-y-2 pt-2">
+                        <p className="text-xs font-medium text-muted-foreground">Já consultadas</p>
+                        {historicoConsultaAnual.map((item) => (
+                          <div key={item.id} className="rounded-md border p-2 text-sm">
+                            <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)} -- ano {item.resultado.anoCalendario}</p>
+                            {(item.resultado.declaracoes ?? []).length === 0 ? (
+                              <p className="text-muted-foreground">Nenhuma declaração encontrada pra esse ano.</p>
+                            ) : (
+                              item.resultado.declaracoes.map((d: any, i: number) => (
+                                <div key={i} className="flex flex-col gap-1 py-1 sm:flex-row sm:items-center sm:justify-between">
+                                  <span>idDeclaração {d.idDeclaracao ?? '-'}</span>
+                                  {d.reciboUrl && <Button size="sm" variant="outline" onClick={() => window.open(d.reciboUrl, '_blank', 'noopener,noreferrer')}>Ver recibo</Button>}
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="excesso">
+                <Card className="mt-4 max-w-2xl">
+                  <CardContent className="space-y-3 p-4">
+                    <Button onClick={emitirExcesso} disabled={emitindoExcesso} className="w-full sm:w-auto">
+                      {emitindoExcesso ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Emitir
+                    </Button>
+                    {historicoExcesso.length > 0 && (
+                      <div className="space-y-2 pt-2">
+                        <p className="text-xs font-medium text-muted-foreground">Já emitidos</p>
+                        {historicoExcesso.map((item) => (
+                          <div key={item.id} className="flex flex-col gap-2 rounded-md border p-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <p>Valor total: {item.resultado.valorTotal ?? '-'}</p>
+                              <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
+                            </div>
+                            {item.resultado.documentoUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.documentoUrl, '_blank', 'noopener,noreferrer')}>Ver PDF</Button>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
           </div>
 
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <p className="text-sm font-medium">Transmitir declaração</p>
-              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
-                <div className="min-w-0 flex-1 sm:flex-none">
-                  <Label htmlFor="receita-comercio">Receita bruta total -- comércio/indústria</Label>
-                  <Input id="receita-comercio" type="number" value={valorReceitaComercio} onChange={(e) => setValorReceitaComercio(e.target.value)} className="w-full sm:w-48" />
-                </div>
-                <div className="min-w-0 flex-1 sm:flex-none">
-                  <Label htmlFor="receita-servico">Receita bruta total -- serviço</Label>
-                  <Input id="receita-servico" type="number" value={valorReceitaServico} onChange={(e) => setValorReceitaServico(e.target.value)} className="w-full sm:w-48" />
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={indicadorEmpregado} onChange={(e) => setIndicadorEmpregado(e.target.checked)} />
-                  Teve empregado no ano
-                </label>
-              </div>
-              {/* Botão inline continua pro desktop (BarraAcoesFixaMobile só aparece abaixo de md) -- mesma ação, md:inline-flex garante que não fica duplicado visualmente no mobile. */}
-              <Button variant="destructive" className="hidden w-full md:inline-flex md:w-auto" onClick={() => { setConfirmacaoAno(''); setDialogTransmitirAberto(true); }}>
-                Transmitir declaração anual
-              </Button>
-              {historicoTransmissaoAnual.length > 0 && (
-                <div className="space-y-2 pt-2">
-                  <p className="text-xs font-medium text-muted-foreground">Já transmitidas</p>
-                  {historicoTransmissaoAnual.map((item) => (
-                    <div key={item.id} className="flex flex-col gap-2 rounded-md border p-2 text-sm sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
-                        <p className="break-words">Ano {item.resultado.anoCalendario} -- idDeclaração {item.resultado.idDeclaracao ?? '-'}</p>
-                        <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
-                      </div>
-                      {item.resultado.reciboUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.reciboUrl, '_blank', 'noopener,noreferrer')}>Ver recibo</Button>}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <p className="text-sm font-medium">Consultar declaração já transmitida</p>
-              <Button onClick={consultarDeclaracaoAnual} disabled={consultandoDeclaracaoAnual} className="w-full sm:w-auto">
-                {consultandoDeclaracaoAnual ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Consultar
-              </Button>
-              {historicoConsultaAnual.length > 0 && (
-                <div className="space-y-2 pt-2">
-                  {historicoConsultaAnual.map((item) => (
-                    <div key={item.id} className="rounded-md border p-2 text-sm">
-                      <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)} -- ano {item.resultado.anoCalendario}</p>
-                      {(item.resultado.declaracoes ?? []).length === 0 ? (
-                        <p className="text-muted-foreground">Nenhuma declaração encontrada pra esse ano.</p>
-                      ) : (
-                        item.resultado.declaracoes.map((d: any, i: number) => (
-                          <div key={i} className="flex flex-wrap items-center justify-between gap-2 py-1">
-                            <span>idDeclaração {d.idDeclaracao ?? '-'}</span>
-                            {d.reciboUrl && <Button size="sm" variant="outline" onClick={() => window.open(d.reciboUrl, '_blank', 'noopener,noreferrer')}>Ver recibo</Button>}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <p className="text-sm font-medium">DAS de excesso de receita bruta</p>
-              <Button onClick={emitirExcesso} disabled={emitindoExcesso} className="w-full sm:w-auto">
-                {emitindoExcesso ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Emitir
-              </Button>
-              {historicoExcesso.length > 0 && (
-                <div className="space-y-2 pt-2">
-                  {historicoExcesso.map((item) => (
-                    <div key={item.id} className="flex flex-col gap-2 rounded-md border p-2 text-sm sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <p>Valor total: {item.resultado.valorTotal ?? '-'}</p>
-                        <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
-                      </div>
-                      {item.resultado.documentoUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.documentoUrl, '_blank', 'noopener,noreferrer')}>Ver PDF</Button>}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      <BarraAcoesFixaMobile>
-        <Button variant="destructive" className="w-full" onClick={() => { setConfirmacaoAno(''); setDialogTransmitirAberto(true); }}>
-          Transmitir declaração anual
-        </Button>
-      </BarraAcoesFixaMobile>
-      </>
+          <BarraAcoesFixaMobile>
+            <Button variant="destructive" className="w-full" onClick={() => { setConfirmacaoAno(''); setDialogTransmitirAberto(true); }}>
+              Transmitir declaração anual
+            </Button>
+          </BarraAcoesFixaMobile>
+        </>
       )}
 
       <Dialog open={dialogTransmitirAberto} onOpenChange={setDialogTransmitirAberto}>
