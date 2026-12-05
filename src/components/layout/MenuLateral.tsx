@@ -72,13 +72,19 @@ const SECOES_MENU: SecaoMenu[] = [
   // Simples Nacional reúne as obrigações específicas desse regime -- DAS/CCMEI saíram da
   // antiga seção "Fiscal" (ajuste fino de menu, 2026-12-01). CCMEI saiu de aqui pra "MEI"
   // (módulo próprio, 2026-12-03) -- é exclusivo de MEI, não de Simples Nacional em geral.
+  // PGDAS-D (apuração/transmissão da declaração) veio de "Fiscal" pra cá, mesmo motivo
+  // (2026-12-05).
   {
     titulo: 'Simples Nacional',
     itens: [
+      { nome: 'PGDAS-D', caminho: '/apuracao-tributaria', icone: Scale, recurso: 'notas_fiscais' },
       { nome: 'DAS', caminho: '/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
       // CONSULTIMADECREC14/COMPARRECADACAO72/CONTACONSDOCARRPG73 -- os únicos 3 que
       // sobraram aqui não são exclusivos de MEI (os exclusivos foram pra "MEI").
       { nome: 'Consultas Avançadas', caminho: '/das/consultas-avancadas', icone: FileSearch, modulo: 'fiscal', recurso: 'das' },
+      // DEFIS (declaração sócio-econômica e fiscal) -- Simples Nacional ME/EPP, nunca MEI
+      // (MEI usa DASN-SIMEI, em "MEI"). 2026-12-05.
+      { nome: 'Declaração Anual (DEFIS)', caminho: '/simples-nacional/defis', icone: FileSignature, modulo: 'fiscal', recurso: 'das' },
     ],
   },
   // MEI (Microempreendedor Individual) -- módulo próprio em destaque, 2026-12-03: reúne
@@ -110,12 +116,12 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'Emitir NFS-e', caminho: '/nfse-emitidas', icone: FileStack, recurso: 'nfse_emissao' },
     ],
   },
-  // Fiscal agora só apuração + configuração -- DAS/CCMEI foram pra "Simples Nacional",
-  // Caixa Postal foi pra "Receita Federal" (ajuste fino de menu, 2026-12-01).
+  // Fiscal agora só configuração -- PGDAS-D foi pra "Simples Nacional" (ajuste fino de
+  // menu, 2026-12-05), DAS/CCMEI já tinham ido antes, Caixa Postal foi pra "Receita
+  // Federal" (2026-12-01).
   {
     titulo: 'Fiscal',
     itens: [
-      { nome: 'Apuração Tributária', caminho: '/apuracao-tributaria', icone: Scale, recurso: 'notas_fiscais' },
       { nome: 'Configuração', caminho: '/contabil/configuracoes-fiscais', icone: Settings, papeis: PAPEIS_CARTEIRA, recurso: 'configuracoes_fiscais' },
     ],
   },

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { listarApuracaoTributaria } from '../servicos/notasFiscais';
 import { transmitirDeclaracaoPgdasd } from '../servicos/das';
@@ -462,9 +463,16 @@ export default function ApuracaoTributaria() {
     <LayoutPrincipal>
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="flex items-center text-2xl font-bold md:text-3xl">
-          <Scale className="mr-2 h-6 w-6" /> Apuração Tributária
+          <Scale className="mr-2 h-6 w-6" /> Simples Nacional
         </h1>
       </div>
+
+      <Tabs defaultValue="pgdas-d" className="w-full">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+          <TabsTrigger value="pgdas-d">PGDAS-D</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="pgdas-d" className="space-y-6">
 
       <Card className="mb-6">
         <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-end">
@@ -762,6 +770,14 @@ export default function ApuracaoTributaria() {
                 </div>
               )}
 
+              {apuracaoSimples?.itensComDivergenciaCfopCst > 0 && (
+                <p className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  {apuracaoSimples.itensComDivergenciaCfopCst} item(ns) onde o CFOP discorda do CST/CSOSN sobre ICMS-ST -- confira antes de
+                  transmitir (alerta cruzado, não decide a classificação por conta própria).
+                </p>
+              )}
+
               {apuracaoSimples && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="rounded-md border p-3">
@@ -930,6 +946,9 @@ export default function ApuracaoTributaria() {
         </>
       )}
 
+        </TabsContent>
+      </Tabs>
+
       <Dialog open={dialogEnvioAberto} onOpenChange={setDialogEnvioAberto}>
         <DialogContent className="max-w-md md:max-w-[85%]">
           <DialogHeader>
@@ -938,9 +957,9 @@ export default function ApuracaoTributaria() {
           <div className="space-y-3">
             <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
               RBT12, Fator R, Anexo e alíquota efetiva já são calculados automaticamente abaixo. Cada card de mês do RBT12 (acima) tem um
-              botão "Transmitir declaração e gerar DAS" que já transmite de verdade pro SERPRO -- use este resumo manual só pra Anexo V, pra
-              receita com PIS/COFINS já recolhido isoladamente (ainda não suportados pela transmissão automática), ou se preferir lançar você
-              mesmo no Portal do Simples Nacional.
+              botão "Transmitir declaração e gerar DAS" que já transmite de verdade pro SERPRO (inclusive Anexo V e receita com ICMS/PIS/COFINS
+              já recolhido por substituição/monofásico) -- use este resumo manual só se preferir lançar você mesmo no Portal do Simples
+              Nacional.
             </p>
             <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-3 text-xs">{montarResumoTexto()}</pre>
             <div className="flex flex-wrap gap-2">
@@ -1045,6 +1064,14 @@ export default function ApuracaoTributaria() {
                       <p className="font-medium">DAS calculado</p>
                       <p className="font-mono text-lg font-bold">{formatarMoeda(apuracaoTransmissao.dasTotalCalculado)}</p>
                     </div>
+                  )}
+
+                  {apuracaoTransmissao?.itensComDivergenciaCfopCst > 0 && (
+                    <p className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      {apuracaoTransmissao.itensComDivergenciaCfopCst} item(ns) com CFOP divergindo do CST/CSOSN sobre ICMS-ST neste mês --
+                      confira antes de confirmar a transmissão.
+                    </p>
                   )}
                 </>
               )}
