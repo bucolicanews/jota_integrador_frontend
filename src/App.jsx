@@ -49,6 +49,7 @@ const Ccmei = lazy(() => import('./pages/Ccmei'));
 const ConsultasAvancadasDas = lazy(() => import('./pages/ConsultasAvancadasDas'));
 const MeiDas = lazy(() => import('./pages/MeiDas'));
 const MeiDeclaracaoAnual = lazy(() => import('./pages/MeiDeclaracaoAnual'));
+const DefisDeclaracaoAnual = lazy(() => import('./pages/DefisDeclaracaoAnual'));
 const MeiParcelamento = lazy(() => import('./pages/MeiParcelamento'));
 const CaixaPostal = lazy(() => import('./pages/CaixaPostal'));
 const Protocolos = lazy(() => import('./pages/Protocolos'));
@@ -428,6 +429,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <MeiParcelamento />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/simples-nacional/defis"
+          element={
+            <RotaProtegida>
+              <DefisDeclaracaoAnual />
             </RotaProtegida>
           }
         />

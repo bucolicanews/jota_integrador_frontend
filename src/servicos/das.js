@@ -92,6 +92,19 @@ export const consultarUltimaDeclaracaoDasnSimei = (empresaId, anoCalendario) =>
 // GERARDASEXCESSO153 -- DAS de excesso de receita bruta do MEI.
 export const emitirDasExcessoDasnSimei = (empresaId, anoCalendario) => api.post(`${base(empresaId)}/dasnsimei/das-excesso`, { anoCalendario });
 
+// TRANSDECLARACAO141 -- declaração anual Simples Nacional (ME/EPP). AÇÃO IRREVERSÍVEL, declaração fiscal real.
+export const transmitirDeclaracaoDefis = (empresaId, dados) => api.post(`${base(empresaId)}/defis/transmitir-declaracao`, dados);
+
+// CONSDECLARACAO142 -- lista todas as declarações DEFIS já transmitidas pela empresa.
+export const consultarDeclaracoesDefis = (empresaId) => api.get(`${base(empresaId)}/defis/declaracoes`);
+
+// CONSULTIMADECREC143 -- última declaração DEFIS transmitida num ano-calendário, com recibo+PDF.
+export const consultarUltimaDeclaracaoReciboDefis = (empresaId, anoCalendario) =>
+  api.get(`${base(empresaId)}/defis/ultima-declaracao?anoCalendario=${anoCalendario}`);
+
+// CONSDECREC144 -- declaração DEFIS específica por idDefis, com recibo+PDF.
+export const consultarDeclaracaoReciboDefis = (empresaId, idDefis) => api.get(`${base(empresaId)}/defis/declaracao?idDefis=${idDefis}`);
+
 // Parcelamento MEI (PARCMEI/PARCMEI-ESP/PERTMEI/RELPMEI) -- mesmos 5 serviços em cada programa.
 export const listarPedidosParcelamentoMei = (empresaId, programa) => api.get(`${base(empresaId)}/parcelamento-mei/pedidos?programa=${programa}`);
 export const listarParcelasParaGerarMei = (empresaId, programa) => api.get(`${base(empresaId)}/parcelamento-mei/parcelas-para-gerar?programa=${programa}`);
