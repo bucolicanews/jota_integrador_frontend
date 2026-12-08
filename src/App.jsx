@@ -40,6 +40,7 @@ const Historicos = lazy(() => import('./pages/Historicos'));
 const Das = lazy(() => import('./pages/Das'));
 const NotasFiscais = lazy(() => import('./pages/NotasFiscais'));
 const ImportacaoAutomaticaNotasFiscais = lazy(() => import('./pages/ImportacaoAutomaticaNotasFiscais'));
+const DctfwebDeclaracao = lazy(() => import('./pages/DctfwebDeclaracao'));
 const NotasServico = lazy(() => import('./pages/NotasServico'));
 const ApuracaoTributaria = lazy(() => import('./pages/ApuracaoTributaria'));
 const Esocial = lazy(() => import('./pages/Esocial'));
@@ -350,6 +351,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <ImportacaoAutomaticaNotasFiscais />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/fiscal/dctfweb"
+          element={
+            <RotaProtegida>
+              <DctfwebDeclaracao />
             </RotaProtegida>
           }
         />

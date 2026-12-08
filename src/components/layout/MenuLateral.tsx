@@ -121,10 +121,12 @@ const SECOES_MENU: SecaoMenu[] = [
   },
   // Fiscal agora só configuração -- PGDAS-D foi pra "Simples Nacional" (ajuste fino de
   // menu, 2026-12-05), DAS/CCMEI já tinham ido antes, Caixa Postal foi pra "Receita
-  // Federal" (2026-12-01).
+  // Federal" (2026-12-01). DCTFWEB entrou aqui (2026-12-08), não em "Simples Nacional" --
+  // diferente de DEFIS/DASN-SIMEI/PGDAS-D, não é exclusivo desse regime.
   {
     titulo: 'Fiscal',
     itens: [
+      { nome: 'DCTFWeb', caminho: '/fiscal/dctfweb', icone: FileSignature, modulo: 'fiscal', recurso: 'das' },
       { nome: 'Configuração', caminho: '/contabil/configuracoes-fiscais', icone: Settings, papeis: PAPEIS_CARTEIRA, recurso: 'configuracoes_fiscais' },
     ],
   },

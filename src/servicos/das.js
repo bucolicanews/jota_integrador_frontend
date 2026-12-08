@@ -124,3 +124,53 @@ export const IDS_SERVICO_PARCELAMENTO_MEI = {
   RELPMEI: { gerarDas: 'GERARDAS231', parcelasParaGerar: 'PARCELASPARAGERAR232', pedidosParc: 'PEDIDOSPARC233', obterParc: 'OBTERPARC234', detPagtoParc: 'DETPAGTOPARC235' },
 };
 export const PROGRAMAS_PARCELAMENTO_MEI = ['PARCMEI', 'PARCMEI-ESP', 'PERTMEI', 'RELPMEI'];
+
+// DCTFWEB -- declaração mensal/13º de débitos federais previdenciários, aplicável a
+// qualquer regime (não é exclusivo do Simples Nacional, diferente de DEFIS/DASN-SIMEI).
+// Mesmo catálogo `categoria` de src/das/dominio/dctfweb.ts (backend).
+export const ID_SERVICO_DCTFWEB = {
+  guia: 'GERARGUIA31',
+  recibo: 'CONSRECIBO32',
+  declaracaoCompleta: 'CONSDECCOMPLETA33',
+  xmlDeclaracao: 'CONSXMLDECLARACAO38',
+  transmitir: 'TRANSDECLARACAO310',
+};
+
+export const CATEGORIAS_DCTFWEB = [
+  { valor: 40, nome: 'GERAL_MENSAL', rotulo: 'Geral -- mensal' },
+  { valor: 41, nome: 'GERAL_13_SALARIO', rotulo: 'Geral -- 13º salário' },
+  { valor: 44, nome: 'AFERICAO', rotulo: 'Aferição (obra)' },
+  { valor: 45, nome: 'ESPETACULO_DESPORTIVO', rotulo: 'Espetáculo desportivo' },
+  { valor: 46, nome: 'RECLAMATORIA_TRABALHISTA', rotulo: 'Reclamatória trabalhista' },
+  { valor: 50, nome: 'PF_MENSAL', rotulo: 'Pessoa física -- mensal' },
+  { valor: 51, nome: 'PF_13_SALARIO', rotulo: 'Pessoa física -- 13º salário' },
+];
+// 13º salário não tem mês de apuração -- mesma regra de validarPeriodoDctfweb (backend).
+export const CATEGORIAS_DCTFWEB_SEM_MES = [41, 51];
+
+function montarQueryDctfweb(dados) {
+  const query = new URLSearchParams();
+  query.set('categoria', dados.categoria);
+  query.set('anoPA', dados.anoPA);
+  if (dados.mesPA) query.set('mesPA', dados.mesPA);
+  if (dados.diaPA) query.set('diaPA', dados.diaPA);
+  if (dados.cnoAfericao) query.set('cnoAfericao', dados.cnoAfericao);
+  if (dados.numeroReciboEntrega) query.set('numeroReciboEntrega', dados.numeroReciboEntrega);
+  if (dados.numProcReclamatoria) query.set('numProcReclamatoria', dados.numProcReclamatoria);
+  return query.toString();
+}
+
+// GERARGUIA31 -- DARF de declaração já ativa (já transmitida), só categoria/anoPA/mesPA.
+export const gerarGuiaDctfweb = (empresaId, dados) => api.get(`${base(empresaId)}/dctfweb/guia?${montarQueryDctfweb(dados)}`);
+
+// CONSRECIBO32 -- recibo de transmissão, aceita os campos opcionais (diaPA/cnoAfericao/numeroReciboEntrega/numProcReclamatoria).
+export const consultarReciboDctfweb = (empresaId, dados) => api.get(`${base(empresaId)}/dctfweb/recibo?${montarQueryDctfweb(dados)}`);
+
+// CONSDECCOMPLETA33 -- relatório completo da declaração, mesmos campos opcionais do recibo.
+export const consultarDeclaracaoCompletaDctfweb = (empresaId, dados) => api.get(`${base(empresaId)}/dctfweb/declaracao-completa?${montarQueryDctfweb(dados)}`);
+
+// CONSXMLDECLARACAO38 -- XML de declaração já transmitida, ou gera o XML (sem assinar) de uma em andamento.
+export const consultarXmlDeclaracaoDctfweb = (empresaId, dados) => api.get(`${base(empresaId)}/dctfweb/xml-declaracao?${montarQueryDctfweb(dados)}`);
+
+// TRANSDECLARACAO310 -- assina (backend, certificado da empresa) e transmite a declaração em andamento. AÇÃO IRREVERSÍVEL.
+export const transmitirDeclaracaoDctfweb = (empresaId, dados) => api.post(`${base(empresaId)}/dctfweb/transmitir-declaracao`, dados);
