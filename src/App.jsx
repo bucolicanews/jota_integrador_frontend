@@ -39,6 +39,7 @@ const Fornecedores = lazy(() => import('./pages/Fornecedores'));
 const Historicos = lazy(() => import('./pages/Historicos'));
 const Das = lazy(() => import('./pages/Das'));
 const NotasFiscais = lazy(() => import('./pages/NotasFiscais'));
+const ImportacaoAutomaticaNotasFiscais = lazy(() => import('./pages/ImportacaoAutomaticaNotasFiscais'));
 const NotasServico = lazy(() => import('./pages/NotasServico'));
 const ApuracaoTributaria = lazy(() => import('./pages/ApuracaoTributaria'));
 const Esocial = lazy(() => import('./pages/Esocial'));
@@ -341,6 +342,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <NotasFiscais />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/notas-fiscais/importacao-automatica"
+          element={
+            <RotaProtegida>
+              <ImportacaoAutomaticaNotasFiscais />
             </RotaProtegida>
           }
         />

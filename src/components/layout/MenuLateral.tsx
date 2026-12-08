@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
+import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useModulosLicenciados } from '../../hooks/useModulosLicenciados';
 import { listarPermissoesUsuario } from '../../servicos/usuarios';
@@ -105,6 +105,9 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Notas Fiscais',
     itens: [
       { nome: 'NFe/NFC-e', caminho: '/notas-fiscais', icone: FileStack, recurso: 'notas_fiscais' },
+      // Busca automática direto na SEFAZ (NFeDistribuicaoDFe) -- segunda via de captura em
+      // paralelo ao agente local, mesmo recurso de permissão (2026-12-08).
+      { nome: 'Importação Automática', caminho: '/notas-fiscais/importacao-automatica', icone: CloudDownload, recurso: 'notas_fiscais' },
     ],
   },
   // NFS-e (serviço) -- "Notas de Serviço" (recebidas/tomadas) e "Emissão de NFS-e" (emitidas

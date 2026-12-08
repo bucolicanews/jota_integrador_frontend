@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, Check, Download, Loader2, ReceiptText, X } from 'lucide-react';
+import { ArrowDown, Check, Download, Loader2, ReceiptText, Search, X } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -42,6 +43,10 @@ const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
+
+// Sem acento, sem caixa, pra buscar "joao" e achar "João" -- mesmo princípio da busca
+// rápida de produtos do DeliveryHub.
+const normalizarBusca = (texto: string) => texto.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
 
 const formatarMoeda = (valor: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
 const formatarData = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
@@ -86,6 +91,7 @@ export default function NotasFiscais() {
   const [filtroStatus, setFiltroStatus] = useState<'capturada' | 'aprovada' | 'rejeitada' | 'todas'>('capturada');
   const [anoFiltro, setAnoFiltro] = useState('todos');
   const [mesFiltro, setMesFiltro] = useState('todos');
+  const [buscaFiltro, setBuscaFiltro] = useState('');
   const [baixandoXmlId, setBaixandoXmlId] = useState<string | null>(null);
   const tabelaRef = useRef<HTMLDivElement>(null);
 
@@ -124,18 +130,22 @@ export default function NotasFiscais() {
     return Array.from(anos).sort((a, b) => b.localeCompare(a));
   }, [itens]);
 
-  // Filtro de competência é só do lado do cliente -- o conjunto já vem inteiro do backend
-  // (painel sem limite de data, ou a lista de pendentes), então não precisa de outra viagem
-  // à API só pra recortar por mês/ano.
+  // Filtro de competência e de busca são só do lado do cliente -- o conjunto já vem inteiro
+  // do backend (painel sem limite de data, ou a lista de pendentes), então não precisa de
+  // outra viagem à API só pra recortar por mês/ano/texto.
   const itensExibidos = useMemo(() => {
-    if (anoFiltro === 'todos' && mesFiltro === 'todos') return itens;
+    const buscaNormalizada = normalizarBusca(buscaFiltro.trim());
     return itens.filter((item: any) => {
       const [ano, mes] = item.dataEmissao.slice(0, 7).split('-');
       if (anoFiltro !== 'todos' && ano !== anoFiltro) return false;
       if (mesFiltro !== 'todos' && mes !== mesFiltro) return false;
-      return true;
+      if (!buscaNormalizada) return true;
+      // Empresa/fornecedor/cliente (emitente na entrada, destinatário na saída), código da
+      // nota (número/série) e chave de acesso -- os campos que o usuário pediu pra buscar.
+      const campos = [item.numero, item.serie, item.chaveAcesso, item.emitenteNome, item.emitenteCnpj, item.destinatarioNome, item.destinatarioDocumento];
+      return campos.some((campo) => campo && normalizarBusca(String(campo)).includes(buscaNormalizada));
     });
-  }, [itens, anoFiltro, mesFiltro]);
+  }, [itens, anoFiltro, mesFiltro, buscaFiltro]);
 
   function selecionarFiltro(status: 'capturada' | 'aprovada' | 'rejeitada' | 'todas') {
     setFiltroStatus(status);
@@ -253,7 +263,17 @@ export default function NotasFiscais() {
         </CardContent>
       </Card>
 
-      <div ref={tabelaRef} className="mb-3 flex flex-wrap items-end justify-between gap-3">
+      <div ref={tabelaRef} className="relative mb-3 max-w-md">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={buscaFiltro}
+          onChange={(e) => setBuscaFiltro(e.target.value)}
+          placeholder="Buscar por empresa, nº da nota, chave de acesso, fornecedor..."
+          className="pl-9"
+        />
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {FILTROS.map((f) => (
             <Button
@@ -320,8 +340,9 @@ export default function NotasFiscais() {
                   {itensExibidos.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                        Nenhuma nota fiscal {filtroStatus === 'capturada' ? 'pendente de revisão' : 'neste filtro'}. O agente local sincroniza
-                        automaticamente conforme novos XML chegam.
+                        {buscaFiltro.trim() || mesFiltro !== 'todos' || anoFiltro !== 'todos'
+                          ? 'Nenhuma nota encontrada com esses filtros.'
+                          : `Nenhuma nota fiscal ${filtroStatus === 'capturada' ? 'pendente de revisão' : 'neste filtro'}. O agente local sincroniza automaticamente conforme novos XML chegam.`}
                       </TableCell>
                     </TableRow>
                   ) : (

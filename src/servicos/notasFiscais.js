@@ -27,6 +27,10 @@ export const revogarTokenAgenteNf = (empresaId) => api.post(`${base(empresaId)}/
 
 export const obterUrlDownloadAgenteNf = (empresaId) => api.get(`${base(empresaId)}/agente/download`);
 
+export const obterStatusDistribuicaoDfe = (empresaId) => api.get(`${base(empresaId)}/distribuicao-dfe/status`);
+
+export const sincronizarDistribuicaoDfe = (empresaId) => api.post(`${base(empresaId)}/distribuicao-dfe/sincronizar`);
+
 export const listarApuracaoTributaria = (empresaId, dataInicio, dataFim) =>
   api.get(`${base(empresaId)}/apuracao-tributaria?dataInicio=${dataInicio}&dataFim=${dataFim}`);
 
