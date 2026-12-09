@@ -1,0 +1,341 @@
+import { useForm } from 'react-hook-form';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { criarFuncionario, atualizarFuncionario } from '../../servicos/folhaPagamento';
+import { showSuccess } from '../../utils/toast';
+import SecaoRubricasFixasFuncionario from './SecaoRubricasFixasFuncionario';
+import SecaoDocumentosFuncionario from './SecaoDocumentosFuncionario';
+
+const CATEGORIAS_ESOCIAL = [
+  { valor: '', rotulo: 'Não informado' },
+  { valor: 'empregado', rotulo: 'Empregado (CLT)' },
+  { valor: 'domestico', rotulo: 'Doméstico' },
+  { valor: 'avulso', rotulo: 'Trabalhador avulso' },
+  { valor: 'contribuinte_individual', rotulo: 'Contribuinte individual' },
+  { valor: 'trabalhador_rural', rotulo: 'Trabalhador rural' },
+];
+
+const ESCALAS = [
+  { valor: '', rotulo: 'Não informado' },
+  { valor: '6x1', rotulo: '6x1' },
+  { valor: '5x2', rotulo: '5x2' },
+  { valor: '12x36', rotulo: '12x36' },
+  { valor: 'outra', rotulo: 'Outra' },
+];
+
+const DIAS_SEMANA = [
+  { valor: 'domingo', rotulo: 'Dom' },
+  { valor: 'segunda', rotulo: 'Seg' },
+  { valor: 'terca', rotulo: 'Ter' },
+  { valor: 'quarta', rotulo: 'Qua' },
+  { valor: 'quinta', rotulo: 'Qui' },
+  { valor: 'sexta', rotulo: 'Sex' },
+  { valor: 'sabado', rotulo: 'Sáb' },
+];
+
+export default function FormFuncionario({ empresaId, funcionarioInicial, onSaveComplete }) {
+  const isEditing = !!funcionarioInicial;
+  const [erroGeral, setErroGeral] = useState(null);
+  const [diasFolgaFixos, setDiasFolgaFixos] = useState(funcionarioInicial?.diasFolgaFixos ?? []);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    defaultValues: {
+      nome: funcionarioInicial?.nome ?? '',
+      cpf: funcionarioInicial?.cpf ?? '',
+      pis: funcionarioInicial?.pis ?? '',
+      cargo: funcionarioInicial?.cargo ?? '',
+      categoriaEsocial: funcionarioInicial?.categoriaEsocial ?? '',
+      salarioBase: funcionarioInicial?.salarioBase ?? '',
+      qtdeDependentes: funcionarioInicial?.qtdeDependentes ?? 0,
+      dataAdmissao: funcionarioInicial?.dataAdmissao?.slice(0, 10) ?? '',
+      dataDemissao: funcionarioInicial?.dataDemissao?.slice(0, 10) ?? '',
+      cargaHorariaSemanal: funcionarioInicial?.cargaHorariaSemanal ?? '',
+      tipoEscala: funcionarioInicial?.tipoEscala ?? '',
+      cbo: funcionarioInicial?.cbo ?? '',
+      grauInstrucao: funcionarioInicial?.grauInstrucao ?? '',
+      nacionalidade: funcionarioInicial?.nacionalidade ?? '',
+      racaCor: funcionarioInicial?.racaCor ?? '',
+      ctpsNumero: funcionarioInicial?.ctpsNumero ?? '',
+      ctpsSerie: funcionarioInicial?.ctpsSerie ?? '',
+      ctpsUf: funcionarioInicial?.ctpsUf ?? '',
+      tipoAdmissao: funcionarioInicial?.tipoAdmissao ?? '',
+      enderecoCep: funcionarioInicial?.enderecoCep ?? '',
+      enderecoLogradouro: funcionarioInicial?.enderecoLogradouro ?? '',
+      enderecoNumero: funcionarioInicial?.enderecoNumero ?? '',
+      enderecoComplemento: funcionarioInicial?.enderecoComplemento ?? '',
+      enderecoBairro: funcionarioInicial?.enderecoBairro ?? '',
+      enderecoMunicipioCodigoIbge: funcionarioInicial?.enderecoMunicipioCodigoIbge ?? '',
+      enderecoUf: funcionarioInicial?.enderecoUf ?? '',
+    },
+  });
+
+  function alternarDiaFolga(dia) {
+    setDiasFolgaFixos((atual) => (atual.includes(dia) ? atual.filter((d) => d !== dia) : [...atual, dia]));
+  }
+
+  async function aoSubmeter(dados) {
+    setErroGeral(null);
+    const camposFicha = {
+      cargaHorariaSemanal: dados.cargaHorariaSemanal ? Number(dados.cargaHorariaSemanal) : null,
+      tipoEscala: dados.tipoEscala || null,
+      diasFolgaFixos,
+      cbo: dados.cbo || null,
+      grauInstrucao: dados.grauInstrucao || null,
+      nacionalidade: dados.nacionalidade || null,
+      racaCor: dados.racaCor || null,
+      ctpsNumero: dados.ctpsNumero || null,
+      ctpsSerie: dados.ctpsSerie || null,
+      ctpsUf: dados.ctpsUf || null,
+      tipoAdmissao: dados.tipoAdmissao || null,
+      enderecoCep: dados.enderecoCep || null,
+      enderecoLogradouro: dados.enderecoLogradouro || null,
+      enderecoNumero: dados.enderecoNumero || null,
+      enderecoComplemento: dados.enderecoComplemento || null,
+      enderecoBairro: dados.enderecoBairro || null,
+      enderecoMunicipioCodigoIbge: dados.enderecoMunicipioCodigoIbge || null,
+      enderecoUf: dados.enderecoUf || null,
+    };
+    try {
+      if (isEditing) {
+        await atualizarFuncionario(empresaId, funcionarioInicial.id, {
+          nome: dados.nome,
+          cargo: dados.cargo || null,
+          categoriaEsocial: dados.categoriaEsocial || null,
+          salarioBase: Number(dados.salarioBase),
+          qtdeDependentes: Number(dados.qtdeDependentes) || 0,
+          dataDemissao: dados.dataDemissao || null,
+          ...camposFicha,
+        });
+      } else {
+        await criarFuncionario(empresaId, {
+          nome: dados.nome,
+          cpf: dados.cpf,
+          pis: dados.pis || null,
+          cargo: dados.cargo || null,
+          categoriaEsocial: dados.categoriaEsocial || null,
+          salarioBase: Number(dados.salarioBase),
+          qtdeDependentes: Number(dados.qtdeDependentes) || 0,
+          dataAdmissao: dados.dataAdmissao,
+          ...camposFicha,
+        });
+      }
+      showSuccess(`Funcionário ${isEditing ? 'atualizado' : 'cadastrado'} com sucesso.`);
+      onSaveComplete();
+    } catch (erro) {
+      setErroGeral(erro.message ?? 'Não foi possível salvar o funcionário');
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit(aoSubmeter)} className="space-y-3">
+      <Tabs defaultValue="dados">
+        <TabsList className="mb-3 flex h-auto w-full flex-wrap justify-start gap-1">
+          <TabsTrigger value="dados">Dados</TabsTrigger>
+          <TabsTrigger value="escala">Escala e eSocial</TabsTrigger>
+          <TabsTrigger value="comissoes" disabled={!isEditing}>
+            Comissões
+          </TabsTrigger>
+          <TabsTrigger value="documentos" disabled={!isEditing}>
+            Documentos
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="dados" className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Nome *</Label>
+              <Input {...register('nome', { required: true, minLength: 1 })} />
+              {errors.nome && <p className="text-xs text-destructive">Obrigatório</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label>CPF *</Label>
+              <Input {...register('cpf', { required: true })} disabled={isEditing} />
+              {errors.cpf && <p className="text-xs text-destructive">Obrigatório</p>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>PIS</Label>
+              <Input {...register('pis')} disabled={isEditing} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Cargo</Label>
+              <Input {...register('cargo')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Categoria eSocial</Label>
+              <select {...register('categoriaEsocial')} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                {CATEGORIAS_ESOCIAL.map((c) => (
+                  <option key={c.valor} value={c.valor}>
+                    {c.rotulo}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>Salário base *</Label>
+              <Input type="number" step="0.01" min="0.01" {...register('salarioBase', { required: true, min: 0.01 })} />
+              {errors.salarioBase && <p className="text-xs text-destructive">Obrigatório, maior que zero</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label>Data admissão *</Label>
+              <Input type="date" {...register('dataAdmissao', { required: !isEditing })} disabled={isEditing} />
+              {errors.dataAdmissao && <p className="text-xs text-destructive">Obrigatório</p>}
+            </div>
+            {isEditing && (
+              <div className="space-y-1.5">
+                <Label>Data demissão</Label>
+                <Input type="date" {...register('dataDemissao')} />
+              </div>
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="escala" className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Carga horária semanal (h)</Label>
+              <Input type="number" step="0.5" min="0" {...register('cargaHorariaSemanal')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Escala</Label>
+              <select {...register('tipoEscala')} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                {ESCALAS.map((e) => (
+                  <option key={e.valor} value={e.valor}>
+                    {e.rotulo}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Dias de folga fixos</Label>
+            <div className="flex flex-wrap gap-3">
+              {DIAS_SEMANA.map((dia) => (
+                <label key={dia.valor} className="flex items-center gap-1.5 text-sm">
+                  <Checkbox checked={diasFolgaFixos.includes(dia.valor)} onCheckedChange={() => alternarDiaFolga(dia.valor)} />
+                  {dia.rotulo}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            Campos eSocial abaixo: cadastro apenas, nenhum código validado contra o catálogo oficial ainda.
+          </p>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>CBO</Label>
+              <Input {...register('cbo')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Grau de instrução</Label>
+              <Input {...register('grauInstrucao')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Tipo de admissão</Label>
+              <Input {...register('tipoAdmissao')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Nacionalidade</Label>
+              <Input {...register('nacionalidade')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Raça/cor</Label>
+              <Input {...register('racaCor')} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>CTPS número</Label>
+              <Input {...register('ctpsNumero')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>CTPS série</Label>
+              <Input {...register('ctpsSerie')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>CTPS UF</Label>
+              <Input {...register('ctpsUf')} maxLength={2} />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium">Endereço</Label>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>CEP</Label>
+              <Input {...register('enderecoCep')} />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label>Logradouro</Label>
+              <Input {...register('enderecoLogradouro')} />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+            <div className="space-y-1.5">
+              <Label>Número</Label>
+              <Input {...register('enderecoNumero')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Complemento</Label>
+              <Input {...register('enderecoComplemento')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Bairro</Label>
+              <Input {...register('enderecoBairro')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>UF</Label>
+              <Input {...register('enderecoUf')} maxLength={2} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Município (código IBGE)</Label>
+            <Input {...register('enderecoMunicipioCodigoIbge')} />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="comissoes">
+          {isEditing ? (
+            <SecaoRubricasFixasFuncionario empresaId={empresaId} funcionarioId={funcionarioInicial.id} />
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">Cadastre o funcionário primeiro pra configurar comissões/gratificações.</p>
+          )}
+        </TabsContent>
+
+        <TabsContent value="documentos">
+          {isEditing ? (
+            <SecaoDocumentosFuncionario empresaId={empresaId} funcionarioId={funcionarioInicial.id} />
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">Cadastre o funcionário primeiro pra anexar documentos.</p>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {erroGeral && <p className="text-sm text-destructive">{erroGeral}</p>}
+
+      <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {isEditing ? 'Salvar alterações' : 'Cadastrar funcionário'}
+      </Button>
+    </form>
+  );
+}

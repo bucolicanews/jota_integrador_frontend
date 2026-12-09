@@ -143,6 +143,7 @@ const SECOES_MENU: SecaoMenu[] = [
   {
     titulo: 'Folha de Pagamento',
     itens: [
+      { nome: 'Folha de Pagamento', caminho: '/folha-pagamento', icone: Users, modulo: 'lancamentos', recurso: 'folha_pagamento' },
       { nome: 'eSocial', caminho: '/esocial', icone: Upload, modulo: 'lancamentos', recurso: 'esocial' },
     ],
   },
@@ -253,6 +254,7 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'Pacotes de Crédito Avulso', caminho: '/admin/creditos-avulsos', icone: Coins, papeis: PAPEIS_PLATAFORMA, recurso: 'creditos_avulsos' },
       { nome: 'Papéis e Permissões', caminho: '/admin/papeis', icone: ShieldCheck, papeis: ['SUPER_ADMIN', 'CONTADOR_DONO', 'EMPRESARIO_DONO'] },
       { nome: 'Configurações', caminho: '/configuracoes', icone: Settings, papeis: ['SUPER_ADMIN', 'ADMIN_FINANCEIRO'], recurso: 'configuracoes' },
+      { nome: 'Tabelas Tributárias', caminho: '/configuracoes-plataforma/tabelas-tributarias', icone: Landmark, papeis: ['SUPER_ADMIN', 'ADMIN_FINANCEIRO'], recurso: 'configuracoes' },
     ],
   },
   // Empregados reúne Bater Ponto + Folha de Ponto (vieram de "Administração") -- é RH do

@@ -1,0 +1,57 @@
+import { useState } from 'react';
+import { Users } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import LayoutPrincipal from '../components/layout/LayoutPrincipal';
+import SecaoFuncionariosFolha from '../components/empresas/SecaoFuncionariosFolha';
+import SecaoCalcularFolha from '../components/empresas/SecaoCalcularFolha';
+import SecaoRubricasFolha from '../components/empresas/SecaoRubricasFolha';
+import SecaoConfiguracaoFolha from '../components/empresas/SecaoConfiguracaoFolha';
+import SecaoLancamentosFolha from '../components/empresas/SecaoLancamentosFolha';
+import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
+
+export default function FolhaPagamento() {
+  const { empresaId } = useEmpresaAtiva();
+  const [abaAtiva, setAbaAtiva] = useState('calcular');
+
+  if (!empresaId) return null;
+
+  return (
+    <LayoutPrincipal>
+      <h1 className="mb-6 flex items-center text-2xl font-bold md:text-3xl">
+        <Users className="mr-2 h-6 w-6" /> Folha de Pagamento
+      </h1>
+
+      <Tabs value={abaAtiva} onValueChange={setAbaAtiva}>
+        <TabsList className="mb-4 flex h-auto w-full flex-wrap justify-start gap-1">
+          <TabsTrigger value="calcular">Calcular Folha</TabsTrigger>
+          <TabsTrigger value="funcionarios">Funcionários</TabsTrigger>
+          <TabsTrigger value="rubricas">Rubricas</TabsTrigger>
+          <TabsTrigger value="configuracao">Configuração</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="calcular">
+          <SecaoCalcularFolha empresaId={empresaId} aoAbrirConfiguracao={() => setAbaAtiva('configuracao')} />
+        </TabsContent>
+
+        <TabsContent value="funcionarios">
+          <SecaoFuncionariosFolha empresaId={empresaId} />
+        </TabsContent>
+
+        <TabsContent value="rubricas">
+          <SecaoRubricasFolha empresaId={empresaId} />
+        </TabsContent>
+
+        <TabsContent value="configuracao" className="space-y-6">
+          <div>
+            <h2 className="mb-2 text-lg font-semibold">Parâmetros da folha</h2>
+            <SecaoConfiguracaoFolha empresaId={empresaId} />
+          </div>
+          <div>
+            <h2 className="mb-2 text-lg font-semibold">Contas do lançamento automático</h2>
+            <SecaoLancamentosFolha empresaId={empresaId} />
+          </div>
+        </TabsContent>
+      </Tabs>
+    </LayoutPrincipal>
+  );
+}

@@ -44,6 +44,8 @@ const DctfwebDeclaracao = lazy(() => import('./pages/DctfwebDeclaracao'));
 const NotasServico = lazy(() => import('./pages/NotasServico'));
 const ApuracaoTributaria = lazy(() => import('./pages/ApuracaoTributaria'));
 const Esocial = lazy(() => import('./pages/Esocial'));
+const FolhaPagamento = lazy(() => import('./pages/FolhaPagamento'));
+const TabelasTributariasAdmin = lazy(() => import('./pages/admin/TabelasTributariasAdmin'));
 const SpedContabil = lazy(() => import('./pages/SpedContabil'));
 const SpedFiscal = lazy(() => import('./pages/SpedFiscal'));
 const SpedContribuicoes = lazy(() => import('./pages/SpedContribuicoes'));
@@ -383,6 +385,22 @@ export default function App() {
           element={
             <RotaProtegida>
               <Esocial />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/folha-pagamento"
+          element={
+            <RotaProtegida>
+              <FolhaPagamento />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/configuracoes-plataforma/tabelas-tributarias"
+          element={
+            <RotaProtegida>
+              <TabelasTributariasAdmin />
             </RotaProtegida>
           }
         />
