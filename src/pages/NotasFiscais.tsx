@@ -237,7 +237,12 @@ export default function NotasFiscais() {
 
       <Card className="mb-6">
         <CardContent className="space-y-3 p-4">
-          <Button type="button" variant="link" className="h-auto p-0" onClick={() => setConfigAberta((a) => !a)}>
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto w-full whitespace-normal p-0 text-left"
+            onClick={() => setConfigAberta((a) => !a)}
+          >
             {configAberta ? 'Ocultar' : 'Configurar'} agente e contas do lançamento automático
           </Button>
           {configAberta && (
