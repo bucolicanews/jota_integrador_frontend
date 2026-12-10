@@ -279,7 +279,7 @@ export default function NotasFiscais() {
       </div>
 
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {FILTROS.map((f) => (
             <Button
               key={f.chave}
@@ -287,6 +287,7 @@ export default function NotasFiscais() {
               size="sm"
               variant={filtroStatus === f.chave ? 'default' : 'outline'}
               onClick={() => selecionarFiltro(f.chave)}
+              className="w-full sm:w-auto"
             >
               {f.rotulo}
             </Button>
