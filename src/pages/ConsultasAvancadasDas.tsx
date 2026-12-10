@@ -130,10 +130,25 @@ export default function ConsultasAvancadasDas() {
       </h1>
 
       <Tabs defaultValue="ultima-declaracao" className="w-full">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="ultima-declaracao">Última Declaração</TabsTrigger>
-          <TabsTrigger value="comprovante">Comprovante de Pagamento</TabsTrigger>
-          <TabsTrigger value="contar-documentos">Contar Documentos Pagos</TabsTrigger>
+        <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger
+            value="ultima-declaracao"
+            className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto"
+          >
+            Última Declaração
+          </TabsTrigger>
+          <TabsTrigger
+            value="comprovante"
+            className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto"
+          >
+            Comprovante de Pagamento
+          </TabsTrigger>
+          <TabsTrigger
+            value="contar-documentos"
+            className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto"
+          >
+            Contar Documentos Pagos
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="ultima-declaracao">
