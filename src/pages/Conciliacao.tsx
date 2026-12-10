@@ -154,10 +154,16 @@ export default function Conciliacao() {
         if (aba === 'pendencias') carregarPendentesGlobais();
         if (aba === 'historico') carregarImportacoes();
       }}>
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="conciliacao">Nova Conciliação</TabsTrigger>
-          <TabsTrigger value="pendencias">Pendências</TabsTrigger>
-          <TabsTrigger value="historico">Histórico</TabsTrigger>
+        <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="conciliacao" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Nova Conciliação
+          </TabsTrigger>
+          <TabsTrigger value="pendencias" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Pendências
+          </TabsTrigger>
+          <TabsTrigger value="historico" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Histórico
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="conciliacao" className="mt-4">

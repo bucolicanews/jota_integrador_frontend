@@ -115,10 +115,16 @@ export default function Contratos() {
             </div>
           ) : (
             <Tabs defaultValue="ativos">
-              <TabsList className="mb-4">
-                <TabsTrigger value="ativos">Ativos ({ativos.length})</TabsTrigger>
-                <TabsTrigger value="pendentes">Pendentes ({pendentes.length})</TabsTrigger>
-                <TabsTrigger value="inativos">Inativos ({inativos.length})</TabsTrigger>
+              <TabsList className="mb-4 flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+                <TabsTrigger value="ativos" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Ativos ({ativos.length})
+                </TabsTrigger>
+                <TabsTrigger value="pendentes" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Pendentes ({pendentes.length})
+                </TabsTrigger>
+                <TabsTrigger value="inativos" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Inativos ({inativos.length})
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="ativos">
                 <TabelaContratos contratos={ativos} aoAbrir={(id) => navigate(`/contratos/${id}`)} />

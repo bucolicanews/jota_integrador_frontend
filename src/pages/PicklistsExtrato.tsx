@@ -25,9 +25,13 @@ export default function PicklistsExtrato() {
       </div>
 
       <Tabs defaultValue="descricoes" className="w-full">
-        <TabsList>
-          <TabsTrigger value="descricoes">Descrições</TabsTrigger>
-          <TabsTrigger value="identificadores">Identificadores</TabsTrigger>
+        <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="descricoes" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Descrições
+          </TabsTrigger>
+          <TabsTrigger value="identificadores" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Identificadores
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="descricoes" className="mt-4">
           <ListaPicklistExtrato

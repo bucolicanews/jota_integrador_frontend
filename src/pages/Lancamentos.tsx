@@ -35,10 +35,16 @@ export default function Lancamentos() {
       </h1>
 
       <Tabs defaultValue="novo" className="w-full">
-        <TabsList>
-          <TabsTrigger value="novo">Novo</TabsTrigger>
-          <TabsTrigger value="manuais">Manuais</TabsTrigger>
-          <TabsTrigger value="todos">Todos</TabsTrigger>
+        <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="novo" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Novo
+          </TabsTrigger>
+          <TabsTrigger value="manuais" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Manuais
+          </TabsTrigger>
+          <TabsTrigger value="todos" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Todos
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="novo" className="mt-4">

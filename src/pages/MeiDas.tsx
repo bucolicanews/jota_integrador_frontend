@@ -139,10 +139,16 @@ export default function MeiDas() {
         <p className="text-sm text-muted-foreground">Este módulo é aplicável apenas a empresas MEI.</p>
       ) : (
       <Tabs defaultValue="codigo-barras" className="w-full">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="codigo-barras">Código de barras</TabsTrigger>
-          <TabsTrigger value="beneficio">Benefício</TabsTrigger>
-          <TabsTrigger value="divida-ativa">Dívida Ativa</TabsTrigger>
+        <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="codigo-barras" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Código de barras
+          </TabsTrigger>
+          <TabsTrigger value="beneficio" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Benefício
+          </TabsTrigger>
+          <TabsTrigger value="divida-ativa" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Dívida Ativa
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="codigo-barras">

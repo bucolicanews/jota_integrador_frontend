@@ -162,9 +162,13 @@ export default function Protocolos() {
         </div>
       ) : (
         <Tabs defaultValue="kanban" className="w-full">
-          <TabsList>
-            <TabsTrigger value="kanban">Kanban</TabsTrigger>
-            <TabsTrigger value="lista">Lista</TabsTrigger>
+          <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+            <TabsTrigger value="kanban" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Kanban
+            </TabsTrigger>
+            <TabsTrigger value="lista" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Lista
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="kanban" className="mt-4">

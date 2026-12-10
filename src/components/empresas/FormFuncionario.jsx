@@ -193,13 +193,17 @@ export default function FormFuncionario({ empresaId, funcionarioInicial, onSaveC
   return (
     <form onSubmit={handleSubmit(aoSubmeter)} className="space-y-3">
       <Tabs defaultValue="dados">
-        <TabsList className="mb-3 flex h-auto w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="dados">Dados</TabsTrigger>
-          <TabsTrigger value="escala">Escala e eSocial</TabsTrigger>
-          <TabsTrigger value="comissoes" disabled={!isEditing}>
+        <TabsList className="mb-3 flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="dados" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Dados
+          </TabsTrigger>
+          <TabsTrigger value="escala" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Escala e eSocial
+          </TabsTrigger>
+          <TabsTrigger value="comissoes" disabled={!isEditing} className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
             Comissões
           </TabsTrigger>
-          <TabsTrigger value="documentos" disabled={!isEditing}>
+          <TabsTrigger value="documentos" disabled={!isEditing} className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
             Documentos
           </TabsTrigger>
         </TabsList>

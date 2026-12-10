@@ -115,9 +115,13 @@ export default function Esocial() {
       </h1>
 
       <Tabs defaultValue="importar">
-        <TabsList className="mb-4">
-          <TabsTrigger value="importar">Importar</TabsTrigger>
-          <TabsTrigger value="historico">Arquivos importados</TabsTrigger>
+        <TabsList className="mb-4 flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="importar" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Importar
+          </TabsTrigger>
+          <TabsTrigger value="historico" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Arquivos importados
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="importar">

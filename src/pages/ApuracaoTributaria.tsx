@@ -468,8 +468,10 @@ export default function ApuracaoTributaria() {
       </div>
 
       <Tabs defaultValue="pgdas-d" className="w-full">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="pgdas-d">PGDAS-D</TabsTrigger>
+        <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="pgdas-d" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            PGDAS-D
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="pgdas-d" className="space-y-6">

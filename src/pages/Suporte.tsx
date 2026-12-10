@@ -420,9 +420,13 @@ export default function Suporte() {
 
       {ehContador && (
         <Tabs value={aba} onValueChange={(v) => setAba(v as 'empresas' | 'proprios')} className="mb-4">
-          <TabsList>
-            <TabsTrigger value="empresas">Recebidos das Empresas</TabsTrigger>
-            <TabsTrigger value="proprios">Meus tickets pra Jota</TabsTrigger>
+          <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+            <TabsTrigger value="empresas" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Recebidos das Empresas
+            </TabsTrigger>
+            <TabsTrigger value="proprios" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Meus tickets pra Jota
+            </TabsTrigger>
           </TabsList>
         </Tabs>
       )}

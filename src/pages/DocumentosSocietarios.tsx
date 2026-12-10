@@ -116,10 +116,14 @@ export default function DocumentosSocietarios() {
             </div>
           ) : (
             <Tabs defaultValue="rascunhos">
-              <TabsList className="mb-4">
-                <TabsTrigger value="rascunhos">Rascunhos ({rascunhos.length})</TabsTrigger>
-                <TabsTrigger value="finalizados">Finalizados ({finalizados.length})</TabsTrigger>
-                <TabsTrigger value="arquivados">
+              <TabsList className="mb-4 flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+                <TabsTrigger value="rascunhos" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Rascunhos ({rascunhos.length})
+                </TabsTrigger>
+                <TabsTrigger value="finalizados" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Finalizados ({finalizados.length})
+                </TabsTrigger>
+                <TabsTrigger value="arquivados" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
                   <Archive className="mr-1.5 h-3.5 w-3.5" /> Arquivados ({arquivados.length})
                 </TabsTrigger>
               </TabsList>

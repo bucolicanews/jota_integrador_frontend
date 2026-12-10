@@ -151,13 +151,17 @@ export default function Mapeamento() {
               if (aba === 'parcelas-cp' || aba === 'parcelas-cr') carregarParcelas();
             }}
           >
-            <TabsList className="mb-4 h-auto flex-wrap gap-1">
-              <TabsTrigger value="nao-conciliadas">Não Conciliadas ({pendentes.filter((t) => t.status === 'pendente').length})</TabsTrigger>
-              <TabsTrigger value="conciliadas">Conciliadas</TabsTrigger>
-              <TabsTrigger value="parcelas-cp" className="flex items-center gap-1">
+            <TabsList className="mb-4 flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap">
+              <TabsTrigger value="nao-conciliadas" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                Não Conciliadas ({pendentes.filter((t) => t.status === 'pendente').length})
+              </TabsTrigger>
+              <TabsTrigger value="conciliadas" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                Conciliadas
+              </TabsTrigger>
+              <TabsTrigger value="parcelas-cp" className="flex w-[95%] items-center gap-1 text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
                 <ArrowDownCircle className="h-4 w-4" /> CP em Aberto ({parcelasCPEmAberto.length})
               </TabsTrigger>
-              <TabsTrigger value="parcelas-cr" className="flex items-center gap-1">
+              <TabsTrigger value="parcelas-cr" className="flex w-[95%] items-center gap-1 text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
                 <ArrowUpCircle className="h-4 w-4" /> CR em Aberto ({parcelasCREmAberto.length})
               </TabsTrigger>
             </TabsList>
