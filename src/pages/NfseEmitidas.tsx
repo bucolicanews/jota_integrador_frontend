@@ -650,11 +650,11 @@ export default function NfseEmitidas() {
         <h1 className="flex items-center text-2xl font-bold md:text-3xl">
           <FileStack className="mr-2 h-6 w-6" /> Emissão de NFS-e
         </h1>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setLoteDialogAberto(true)}>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <Button variant="outline" onClick={() => setLoteDialogAberto(true)} className="w-full sm:w-auto">
             <FileUp className="mr-2 h-4 w-4" /> Importar lote (XML da nota)
           </Button>
-          <Button onClick={abrirCriacao}>
+          <Button onClick={abrirCriacao} className="w-full sm:w-auto">
             <PlusCircle className="mr-2 h-4 w-4" /> Gerar nota
           </Button>
         </div>
