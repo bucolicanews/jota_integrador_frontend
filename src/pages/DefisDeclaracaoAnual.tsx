@@ -217,11 +217,19 @@ export default function DefisDeclaracaoAnual() {
             </div>
 
             <Tabs defaultValue="transmitir" className="w-full">
-              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-                <TabsTrigger value="transmitir">Transmitir Declaração</TabsTrigger>
-                <TabsTrigger value="declaracoes">Consultar Declarações</TabsTrigger>
-                <TabsTrigger value="ultima">Última Declaração + Recibo</TabsTrigger>
-                <TabsTrigger value="porId">Declaração + Recibo por ID</TabsTrigger>
+              <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+                <TabsTrigger value="transmitir" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Transmitir Declaração
+                </TabsTrigger>
+                <TabsTrigger value="declaracoes" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Consultar Declarações
+                </TabsTrigger>
+                <TabsTrigger value="ultima" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Última Declaração + Recibo
+                </TabsTrigger>
+                <TabsTrigger value="porId" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Declaração + Recibo por ID
+                </TabsTrigger>
               </TabsList>
 
               <TabsContent value="transmitir">
