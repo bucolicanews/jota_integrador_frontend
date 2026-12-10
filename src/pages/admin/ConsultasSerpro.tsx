@@ -17,6 +17,54 @@ import {
 } from '../../servicos/custosConsultasSerpro';
 import { showError, showSuccess } from '../../utils/toast';
 
+// Fonte: ajuda.alterdata.com.br (coluna "Valor Serpro", não "Valor Alterdata" -- só o
+// custo real do SERPRO importa pra margem da Jota). Só esses 4 têm preço oficial
+// confirmado até 2026-12-10; loja.serpro.gov.br exige login pra ver a tabela completa
+// (403 pra fetch anônimo) -- ver reference_serpro_precos_alterdata na memória.
+const REFERENCIA_OFICIAL_SERPRO = [
+  { idSistema: 'PGMEI / PGDASD', servico: 'DAS (MEI / Simples Nacional)', valorSerpro: 0.96 },
+  { idSistema: 'DCTFWEB', servico: 'DCTFWeb', valorSerpro: 0.8 },
+  { idSistema: 'DEFIS', servico: 'DEFIS', valorSerpro: 0.4 },
+  { idSistema: 'MIT', servico: 'MIT', valorSerpro: 1.6 },
+];
+
+/** Referência oficial (fonte Alterdata, coluna "Valor Serpro") -- só consulta, não edita nem salva. */
+function CardReferenciaOficialSerpro() {
+  return (
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="text-base">Referência oficial SERPRO (preço por transação)</CardTitle>
+        <CardDescription>
+          Só os 4 serviços com preço confirmado até agora -- consulte antes de preencher o custo abaixo. Tabela
+          completa do SERPRO exige login em loja.serpro.gov.br.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>idSistema</TableHead>
+                <TableHead>Serviço</TableHead>
+                <TableHead className="text-right">Valor SERPRO (R$)</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {REFERENCIA_OFICIAL_SERPRO.map((r) => (
+                <TableRow key={r.idSistema}>
+                  <TableCell className="font-mono text-sm">{r.idSistema}</TableCell>
+                  <TableCell>{r.servico}</TableCell>
+                  <TableCell className="text-right">{formatarMoeda(r.valorSerpro)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 interface DadosNovoCusto {
   idSistema: string;
   custoReais: number;
@@ -337,7 +385,8 @@ export default function ConsultasSerpro() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="precos" className="mt-4">
+        <TabsContent value="precos" className="mt-4 space-y-4">
+          <CardReferenciaOficialSerpro />
           <AbaTabelaPrecos />
         </TabsContent>
 
