@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { FileSearch, Loader2, Search, Trash2 } from 'lucide-react';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   definirCustoConsultaSerpro,
@@ -64,6 +65,17 @@ function CardReferenciaOficialSerpro() {
     </Card>
   );
 }
+
+// Catálogo oficial idSistema do Integra Contador/SERPRO (apicenter.estaleiro.serpro.gov.br),
+// ver reference_serpro_catalogo_idsistema_idservico na memória -- cada par idSistema/idServico
+// ainda precisa ser confirmado contra o ambiente real antes de ir pra produção, mas o idSistema
+// em si (pra identificar o custo configurado aqui) já é o catálogo oficial completo.
+const OPCOES_ID_SISTEMA = [
+  'PGDASD', 'PGMEI', 'DCTFWEB', 'PROCURACOES', 'SICALC', 'CAIXAPOSTAL', 'PAGTOWEB',
+  'AUTENTICAPROCURADOR', 'SITFIS', 'REGIMEAPURACAO', 'DTE', 'CCMEI', 'EVENTOSATUALIZACAO',
+  'DEFIS', 'DASNSIMEI', 'PARCSN', 'PARCSN-ESP', 'PERTSN', 'RELPSN', 'PARCMEI', 'PARCMEI-ESP',
+  'PERTMEI', 'RELPMEI', 'PNRCONTADOR', 'EPROCESSO',
+];
 
 interface DadosNovoCusto {
   idSistema: string;
@@ -201,6 +213,7 @@ function AbaTabelaPrecos() {
   const {
     register,
     handleSubmit,
+    control,
     reset,
     formState: { isSubmitting, errors },
   } = useForm<DadosNovoCusto>({ defaultValues: { idSistema: '', custoReais: 0, precoVendaReais: undefined } });
@@ -265,11 +278,24 @@ function AbaTabelaPrecos() {
         <form onSubmit={handleSubmit(aoSalvar)} className="flex flex-wrap items-end gap-2 rounded-md border border-dashed p-3">
           <div className="space-y-1.5">
             <Label className="text-xs">id_sistema</Label>
-            <Input
-              placeholder="Ex: CCMEI"
-              className="w-40"
-              disabled={!!editando}
-              {...register('idSistema', { required: true, minLength: 1 })}
+            <Controller
+              control={control}
+              name="idSistema"
+              rules={{ required: true }}
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange} disabled={!!editando}>
+                  <SelectTrigger className="w-48">
+                    <SelectValue placeholder="Selecione..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {OPCOES_ID_SISTEMA.map((id) => (
+                      <SelectItem key={id} value={id}>
+                        {id}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             />
             {errors.idSistema && <p className="text-xs text-destructive">Obrigatório</p>}
           </div>
