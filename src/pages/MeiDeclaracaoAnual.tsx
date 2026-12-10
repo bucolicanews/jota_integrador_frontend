@@ -142,10 +142,16 @@ export default function MeiDeclaracaoAnual() {
             </div>
 
             <Tabs defaultValue="transmitir" className="w-full">
-              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-                <TabsTrigger value="transmitir">Transmitir Declaração</TabsTrigger>
-                <TabsTrigger value="consultar">Consultar Declarações</TabsTrigger>
-                <TabsTrigger value="excesso">DAS de Excesso de Receita Bruta</TabsTrigger>
+              <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+                <TabsTrigger value="transmitir" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Transmitir Declaração
+                </TabsTrigger>
+                <TabsTrigger value="consultar" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  Consultar Declarações
+                </TabsTrigger>
+                <TabsTrigger value="excesso" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+                  DAS de Excesso de Receita Bruta
+                </TabsTrigger>
               </TabsList>
 
               <TabsContent value="transmitir">
