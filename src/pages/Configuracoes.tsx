@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useForm } from 'react-hook-form';
-import { CreditCard, Loader2, Settings, Trash2 } from 'lucide-react';
+import { CreditCard, Loader2, Settings } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,11 +17,6 @@ import {
   obterComissaoHonorarios,
   obterConfiguracaoPagbank,
 } from '../servicos/configuracoesPlataforma';
-import {
-  definirCustoConsultaSerpro,
-  listarCustosConsultasSerpro,
-  removerCustoConsultaSerpro,
-} from '../servicos/custosConsultasSerpro';
 import { showError, showSuccess } from '../utils/toast';
 
 interface DadosComissao {
@@ -32,14 +26,6 @@ interface DadosComissao {
 interface DadosComissaoContratos {
   comissaoContratosPct: number;
 }
-
-interface DadosNovoCusto {
-  idSistema: string;
-  custoReais: number;
-  precoVendaReais?: number;
-}
-
-const formatarMoeda = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 }).format(v ?? 0);
 
 function CardComissaoHonorarios() {
   const [carregando, setCarregando] = useState(true);
@@ -256,173 +242,6 @@ function CardConfiguracaoPagbank() {
   );
 }
 
-/**
- * Custo real da Jota (R$) por tipo de consulta ao SERPRO -- uso 100% interno do admin,
- * nunca exposto ao contador (mantém a decisão já documentada de não detalhar custo
- * granular pro cliente final). Serve pra acompanhar margem, não pra cobrança.
- */
-function CardCustosConsultasSerpro() {
-  const [custos, setCustos] = useState<any[]>([]);
-  const [carregando, setCarregando] = useState(true);
-  const [removendo, setRemovendo] = useState<string | null>(null);
-  const [editando, setEditando] = useState<string | null>(null);
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { isSubmitting, errors },
-  } = useForm<DadosNovoCusto>({ defaultValues: { idSistema: '', custoReais: 0, precoVendaReais: undefined } });
-
-  function carregar() {
-    setCarregando(true);
-    listarCustosConsultasSerpro()
-      .then(setCustos)
-      .catch((e) => showError(e.message))
-      .finally(() => setCarregando(false));
-  }
-  useEffect(carregar, []);
-
-  function aoEditar(c: any) {
-    setEditando(c.idSistema);
-    reset({ idSistema: c.idSistema, custoReais: c.custoReais, precoVendaReais: c.precoVendaReais ?? undefined });
-  }
-
-  function cancelarEdicao() {
-    setEditando(null);
-    reset({ idSistema: '', custoReais: 0, precoVendaReais: undefined });
-  }
-
-  async function aoSalvar(dados: DadosNovoCusto) {
-    try {
-      const precoVenda = dados.precoVendaReais === undefined || Number.isNaN(dados.precoVendaReais) ? undefined : Number(dados.precoVendaReais);
-      await definirCustoConsultaSerpro(dados.idSistema.trim().toUpperCase(), Number(dados.custoReais), precoVenda);
-      showSuccess(editando ? 'Alterações salvas com sucesso.' : 'Custo salvo com sucesso.');
-      setEditando(null);
-      reset({ idSistema: '', custoReais: 0, precoVendaReais: undefined });
-      carregar();
-    } catch (e: any) {
-      showError(e.message ?? 'Não foi possível salvar o custo');
-    }
-  }
-
-  async function aoRemover(idSistema: string) {
-    if (!window.confirm(`Remover o custo configurado pra "${idSistema}"?`)) return;
-    setRemovendo(idSistema);
-    try {
-      await removerCustoConsultaSerpro(idSistema);
-      if (editando === idSistema) cancelarEdicao();
-      carregar();
-    } catch (e: any) {
-      showError(e.message);
-    } finally {
-      setRemovendo(null);
-    }
-  }
-
-  return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle className="text-base">Custo por tipo de consulta SERPRO</CardTitle>
-        <CardDescription>
-          Custo real (R$) que a Jota paga por chamada bem-sucedida a cada sistema do SERPRO (ex: CCMEI, CAIXAPOSTAL)
-          -- uso interno pra acompanhar margem, nunca mostrado ao contador. O preço de venda é o valor cobrado do
-          cliente por consulta fora da cota incluída no plano dele.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <form onSubmit={handleSubmit(aoSalvar)} className="flex flex-wrap items-end gap-2 rounded-md border border-dashed p-3">
-          <div className="space-y-1.5">
-            <Label className="text-xs">id_sistema</Label>
-            <Input
-              placeholder="Ex: CCMEI"
-              className="w-40"
-              disabled={!!editando}
-              {...register('idSistema', { required: true, minLength: 1 })}
-            />
-            {errors.idSistema && <p className="text-xs text-destructive">Obrigatório</p>}
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Custo (R$)</Label>
-            <Input type="number" step="0.01" min="0" className="w-32" {...register('custoReais', { required: true, valueAsNumber: true, min: 0 })} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Preço de venda (R$)</Label>
-            <Input
-              type="number"
-              step="0.01"
-              min="0"
-              placeholder="Opcional"
-              className="w-32"
-              {...register('precoVendaReais', { valueAsNumber: true, min: 0 })}
-            />
-          </div>
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {editando ? 'Salvar alterações' : 'Adicionar'}
-          </Button>
-          {editando && (
-            <Button type="button" variant="ghost" onClick={cancelarEdicao}>
-              Cancelar
-            </Button>
-          )}
-        </form>
-
-        {carregando ? (
-          <div className="flex justify-center py-6">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>id_sistema</TableHead>
-                  <TableHead className="text-right">Custo (R$)</TableHead>
-                  <TableHead className="text-right">Preço de venda (R$)</TableHead>
-                  <TableHead className="w-[100px] text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {custos.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="h-16 text-center text-muted-foreground">
-                      Nenhum custo configurado ainda.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  custos.map((c) => (
-                    <TableRow key={c.idSistema} className={editando === c.idSistema ? 'bg-muted/50' : undefined}>
-                      <TableCell className="font-mono text-sm">{c.idSistema}</TableCell>
-                      <TableCell className="text-right">{formatarMoeda(c.custoReais)}</TableCell>
-                      <TableCell className="text-right">{c.precoVendaReais === null || c.precoVendaReais === undefined ? '—' : formatarMoeda(c.precoVendaReais)}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => aoEditar(c)}>
-                            Editar
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 w-8 p-0"
-                            onClick={() => aoRemover(c.idSistema)}
-                            disabled={removendo === c.idSistema}
-                          >
-                            {removendo === c.idSistema ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function Configuracoes() {
   const { usuario } = useSelector((state: any) => state.autenticacao);
   const podeVer = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO'].includes(usuario?.papel);
@@ -452,9 +271,6 @@ export default function Configuracoes() {
             <TabsTrigger value="pagbank" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
               Conta PagBank
             </TabsTrigger>
-            <TabsTrigger value="custos-serpro" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
-              Custos SERPRO
-            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="comissoes" className="mt-4">
@@ -466,10 +282,6 @@ export default function Configuracoes() {
 
           <TabsContent value="pagbank" className="mt-4">
             <CardConfiguracaoPagbank />
-          </TabsContent>
-
-          <TabsContent value="custos-serpro" className="mt-4">
-            <CardCustosConsultasSerpro />
           </TabsContent>
         </Tabs>
       </div>
