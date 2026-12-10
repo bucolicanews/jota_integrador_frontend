@@ -84,6 +84,7 @@ const AdminCreditosAvulsos = lazy(() => import('./pages/AdminCreditosAvulsos'));
 const GerenciarUsuarios = lazy(() => import('./pages/GerenciarUsuarios'));
 const GerenciarPapeis = lazy(() => import('./pages/GerenciarPapeis'));
 const Configuracoes = lazy(() => import('./pages/Configuracoes'));
+const ConsultasSerpro = lazy(() => import('./pages/admin/ConsultasSerpro'));
 const Suporte = lazy(() => import('./pages/Suporte'));
 const PontoEletronico = lazy(() => import('./pages/PontoEletronico'));
 const FolhaPonto = lazy(() => import('./pages/FolhaPonto'));
@@ -737,6 +738,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <Configuracoes />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/admin/consultas-serpro"
+          element={
+            <RotaProtegida>
+              <ConsultasSerpro />
             </RotaProtegida>
           }
         />

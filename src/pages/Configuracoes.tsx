@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useForm } from 'react-hook-form';
-import { CreditCard, Loader2, Search, Settings, Trash2 } from 'lucide-react';
+import { CreditCard, Loader2, Settings, Trash2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   atualizarComissaoContratos,
   atualizarComissaoHonorarios,
@@ -20,7 +21,6 @@ import {
 import {
   definirCustoConsultaSerpro,
   listarCustosConsultasSerpro,
-  listarRelatorioConsultasSerpro,
   removerCustoConsultaSerpro,
 } from '../servicos/custosConsultasSerpro';
 import { showError, showSuccess } from '../utils/toast';
@@ -423,121 +423,6 @@ function CardCustosConsultasSerpro() {
   );
 }
 
-/** Relatório agregado de consultas_serpro -- mesma restrição de uso interno do custo. */
-function CardRelatorioConsultasSerpro() {
-  const [filtro, setFiltro] = useState({ idSistema: '', contadorId: '', empresaId: '', dataInicio: '', dataFim: '' });
-  const [linhas, setLinhas] = useState<any[] | null>(null);
-  const [carregando, setCarregando] = useState(false);
-
-  async function buscar() {
-    setCarregando(true);
-    try {
-      const resultado = await listarRelatorioConsultasSerpro(filtro);
-      setLinhas(resultado);
-    } catch (e: any) {
-      showError(e.message ?? 'Não foi possível gerar o relatório');
-    } finally {
-      setCarregando(false);
-    }
-  }
-
-  const totalGeral = (linhas ?? []).reduce((soma, l) => soma + l.custoTotalReais, 0);
-
-  return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle className="text-base">Relatório de consultas SERPRO</CardTitle>
-        <CardDescription>Quantas consultas foram feitas, por quem, e o custo total (R$) -- uso interno.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1.5">
-            <Label className="text-xs">id_sistema</Label>
-            <Input
-              placeholder="Todos"
-              className="w-32"
-              value={filtro.idSistema}
-              onChange={(e) => setFiltro((f) => ({ ...f, idSistema: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Contador (UUID)</Label>
-            <Input
-              placeholder="Todos"
-              className="w-48"
-              value={filtro.contadorId}
-              onChange={(e) => setFiltro((f) => ({ ...f, contadorId: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Empresa (UUID)</Label>
-            <Input
-              placeholder="Todas"
-              className="w-48"
-              value={filtro.empresaId}
-              onChange={(e) => setFiltro((f) => ({ ...f, empresaId: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">De</Label>
-            <Input type="date" value={filtro.dataInicio} onChange={(e) => setFiltro((f) => ({ ...f, dataInicio: e.target.value }))} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Até</Label>
-            <Input type="date" value={filtro.dataFim} onChange={(e) => setFiltro((f) => ({ ...f, dataFim: e.target.value }))} />
-          </div>
-          <Button onClick={buscar} disabled={carregando}>
-            {carregando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-            Buscar
-          </Button>
-        </div>
-
-        {linhas !== null && (
-          <>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Sistema</TableHead>
-                    <TableHead>Contador</TableHead>
-                    <TableHead>Empresa</TableHead>
-                    <TableHead className="text-right">Consultas</TableHead>
-                    <TableHead className="text-right">Sucesso</TableHead>
-                    <TableHead className="text-right">Custo total</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {linhas.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="h-16 text-center text-muted-foreground">
-                        Nenhuma consulta encontrada com esses filtros.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    linhas.map((l, i) => (
-                      <TableRow key={`${l.idSistema}-${l.contadorId}-${l.empresaId}-${i}`}>
-                        <TableCell className="font-mono text-sm">{l.idSistema}</TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">{l.contadorId}</TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">{l.empresaId}</TableCell>
-                        <TableCell className="text-right">{l.totalConsultas}</TableCell>
-                        <TableCell className="text-right">{l.totalSucesso}</TableCell>
-                        <TableCell className="text-right">{formatarMoeda(l.custoTotalReais)}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-            {linhas.length > 0 && (
-              <p className="text-right text-sm font-medium text-foreground">Total: {formatarMoeda(totalGeral)}</p>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function Configuracoes() {
   const { usuario } = useSelector((state: any) => state.autenticacao);
   const podeVer = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO'].includes(usuario?.papel);
@@ -558,14 +443,35 @@ export default function Configuracoes() {
         <Settings className="mr-2 h-6 w-6" /> Configurações
       </h1>
 
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-          <CardComissaoHonorarios />
-          <CardComissaoContratos />
-        </div>
-        <CardConfiguracaoPagbank />
-        <CardCustosConsultasSerpro />
-        <CardRelatorioConsultasSerpro />
+      <div className="mx-auto max-w-3xl">
+        <Tabs defaultValue="comissoes" className="w-full">
+          <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+            <TabsTrigger value="comissoes" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Comissões
+            </TabsTrigger>
+            <TabsTrigger value="pagbank" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Conta PagBank
+            </TabsTrigger>
+            <TabsTrigger value="custos-serpro" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Custos SERPRO
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="comissoes" className="mt-4">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+              <CardComissaoHonorarios />
+              <CardComissaoContratos />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="pagbank" className="mt-4">
+            <CardConfiguracaoPagbank />
+          </TabsContent>
+
+          <TabsContent value="custos-serpro" className="mt-4">
+            <CardCustosConsultasSerpro />
+          </TabsContent>
+        </Tabs>
       </div>
     </LayoutPrincipal>
   );

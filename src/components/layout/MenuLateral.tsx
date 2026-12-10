@@ -246,6 +246,12 @@ const SECOES_MENU: SecaoMenu[] = [
     ],
   },
   {
+    titulo: 'SERPRO',
+    itens: [
+      { nome: 'Consultas', caminho: '/admin/consultas-serpro', icone: FileSearch, papeis: ['SUPER_ADMIN', 'ADMIN_FINANCEIRO'], recurso: 'configuracoes' },
+    ],
+  },
+  {
     titulo: 'Administração',
     itens: [
       { nome: 'Contadores', caminho: '/contabil/contadores', icone: Users, papeis: PAPEIS_PLATAFORMA, recurso: 'contadores' },
