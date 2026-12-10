@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { obterEmpresa } from '../servicos/empresas';
 import {
@@ -171,104 +172,134 @@ export default function MeiParcelamento() {
           </Select>
         </div>
 
-        <Card>
-          <CardContent className="space-y-2 p-4">
-            <p className="text-sm font-medium">Pedidos de parcelamento</p>
-            <Button size="sm" onClick={listarPedidos} disabled={listandoPedidos} className="w-full sm:w-auto">
-              {listandoPedidos ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Listar
-            </Button>
-            {historicoPedidos.length > 0 && (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader><TableRow><TableHead>Número</TableHead><TableHead>Situação</TableHead><TableHead>Data do pedido</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {historicoPedidos.flatMap((item) => (item.resultado.pedidos ?? []).map((p: any, i: number) => (
-                      <TableRow key={`${item.id}-${i}`}>
-                        <TableCell>{p.numero}</TableCell>
-                        <TableCell>{p.situacao}</TableCell>
-                        <TableCell>{p.dataDoPedido}</TableCell>
-                      </TableRow>
-                    )))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <Tabs defaultValue="pedidos" className="w-full">
+          <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+            <TabsTrigger value="pedidos" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Pedidos de parcelamento
+            </TabsTrigger>
+            <TabsTrigger value="parcelas" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Parcelas disponíveis
+            </TabsTrigger>
+            <TabsTrigger value="consultar" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Consultar parcelamento
+            </TabsTrigger>
+            <TabsTrigger value="detalhe" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Detalhe de pagamento
+            </TabsTrigger>
+            <TabsTrigger value="emitir" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+              Emitir DAS
+            </TabsTrigger>
+          </TabsList>
 
-        <Card>
-          <CardContent className="space-y-2 p-4">
-            <p className="text-sm font-medium">Parcelas disponíveis pra gerar</p>
-            <Button size="sm" onClick={listarParcelas} disabled={listandoParcelas} className="w-full sm:w-auto">
-              {listandoParcelas ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Listar
-            </Button>
-            {historicoParcelas.length > 0 && (
-              <div className="flex flex-wrap gap-2 text-sm">
-                {historicoParcelas.flatMap((item) => (item.resultado.parcelas ?? []).map((p: any, i: number) => (
-                  <span key={`${item.id}-${i}`} className="rounded border px-2 py-1">{p.parcela}: {p.valor}</span>
-                )))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="space-y-2 p-4">
-            <p className="text-sm font-medium">Consultar parcelamento</p>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
-              <Input placeholder="Número do parcelamento" value={numeroParcelamentoConsulta} onChange={(e) => setNumeroParcelamentoConsulta(e.target.value)} className="min-w-0 flex-1 sm:w-48 sm:flex-none" />
-              <Button size="sm" onClick={consultarParcelamento} disabled={consultandoParcelamento || !numeroParcelamentoConsulta} className="w-full sm:w-auto">
-                {consultandoParcelamento ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Consultar
-              </Button>
-            </div>
-            {historicoConsultaParcelamento.map((item) => (
-              <pre key={item.id} className="overflow-x-auto rounded bg-muted p-2 text-xs">{JSON.stringify(item.resultado.parcelamento, null, 2)}</pre>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="space-y-2 p-4">
-            <p className="text-sm font-medium">Detalhe de pagamento de uma parcela</p>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
-              <Input placeholder="Número do parcelamento" value={numeroParcelamentoDetalhe} onChange={(e) => setNumeroParcelamentoDetalhe(e.target.value)} className="min-w-0 flex-1 sm:w-48 sm:flex-none" />
-              <Input placeholder="AAAAMM" value={anoMesParcelaDetalhe} onChange={(e) => setAnoMesParcelaDetalhe(e.target.value)} className="w-28" />
-              <Button size="sm" onClick={consultarDetalhe} disabled={consultandoDetalhe || !numeroParcelamentoDetalhe} className="w-full sm:w-auto">
-                {consultandoDetalhe ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Consultar
-              </Button>
-            </div>
-            {historicoDetalhe.map((item) => (
-              <pre key={item.id} className="overflow-x-auto rounded bg-muted p-2 text-xs">{JSON.stringify(item.resultado.detalhe, null, 2)}</pre>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="space-y-2 p-4">
-            <p className="text-sm font-medium">Emitir DAS de uma parcela</p>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
-              <Input placeholder="AAAAMM" value={parcelaParaEmitir} onChange={(e) => setParcelaParaEmitir(e.target.value)} className="w-28" />
-              <Button size="sm" onClick={gerarDasParcelamento} disabled={gerandoDasParcelamento} className="w-full sm:w-auto">
-                {gerandoDasParcelamento ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Emitir
-              </Button>
-            </div>
-            {historicoGerarDas.length > 0 && (
-              <div className="space-y-2">
-                {historicoGerarDas.map((item) => (
-                  <div key={item.id} className="flex flex-col gap-2 rounded-md border p-2 text-sm sm:flex-row sm:items-center sm:justify-between">
-                    <span>Parcela {item.resultado.parcelaParaEmitir}</span>
-                    {item.resultado.documentoUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.documentoUrl, '_blank', 'noopener,noreferrer')}>Ver PDF</Button>}
+          <TabsContent value="pedidos">
+            <Card className="mt-4">
+              <CardContent className="space-y-2 p-4">
+                <p className="text-sm font-medium">Pedidos de parcelamento</p>
+                <Button size="sm" onClick={listarPedidos} disabled={listandoPedidos} className="w-full sm:w-auto">
+                  {listandoPedidos ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Listar
+                </Button>
+                {historicoPedidos.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader><TableRow><TableHead>Número</TableHead><TableHead>Situação</TableHead><TableHead>Data do pedido</TableHead></TableRow></TableHeader>
+                      <TableBody>
+                        {historicoPedidos.flatMap((item) => (item.resultado.pedidos ?? []).map((p: any, i: number) => (
+                          <TableRow key={`${item.id}-${i}`}>
+                            <TableCell>{p.numero}</TableCell>
+                            <TableCell>{p.situacao}</TableCell>
+                            <TableCell>{p.dataDoPedido}</TableCell>
+                          </TableRow>
+                        )))}
+                      </TableBody>
+                    </Table>
                   </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="parcelas">
+            <Card className="mt-4">
+              <CardContent className="space-y-2 p-4">
+                <p className="text-sm font-medium">Parcelas disponíveis pra gerar</p>
+                <Button size="sm" onClick={listarParcelas} disabled={listandoParcelas} className="w-full sm:w-auto">
+                  {listandoParcelas ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Listar
+                </Button>
+                {historicoParcelas.length > 0 && (
+                  <div className="flex flex-wrap gap-2 text-sm">
+                    {historicoParcelas.flatMap((item) => (item.resultado.parcelas ?? []).map((p: any, i: number) => (
+                      <span key={`${item.id}-${i}`} className="rounded border px-2 py-1">{p.parcela}: {p.valor}</span>
+                    )))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="consultar">
+            <Card className="mt-4">
+              <CardContent className="space-y-2 p-4">
+                <p className="text-sm font-medium">Consultar parcelamento</p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
+                  <Input placeholder="Número do parcelamento" value={numeroParcelamentoConsulta} onChange={(e) => setNumeroParcelamentoConsulta(e.target.value)} className="min-w-0 flex-1 sm:w-48 sm:flex-none" />
+                  <Button size="sm" onClick={consultarParcelamento} disabled={consultandoParcelamento || !numeroParcelamentoConsulta} className="w-full sm:w-auto">
+                    {consultandoParcelamento ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Consultar
+                  </Button>
+                </div>
+                {historicoConsultaParcelamento.map((item) => (
+                  <pre key={item.id} className="overflow-x-auto rounded bg-muted p-2 text-xs">{JSON.stringify(item.resultado.parcelamento, null, 2)}</pre>
                 ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="detalhe">
+            <Card className="mt-4">
+              <CardContent className="space-y-2 p-4">
+                <p className="text-sm font-medium">Detalhe de pagamento de uma parcela</p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
+                  <Input placeholder="Número do parcelamento" value={numeroParcelamentoDetalhe} onChange={(e) => setNumeroParcelamentoDetalhe(e.target.value)} className="min-w-0 flex-1 sm:w-48 sm:flex-none" />
+                  <Input placeholder="AAAAMM" value={anoMesParcelaDetalhe} onChange={(e) => setAnoMesParcelaDetalhe(e.target.value)} className="w-28" />
+                  <Button size="sm" onClick={consultarDetalhe} disabled={consultandoDetalhe || !numeroParcelamentoDetalhe} className="w-full sm:w-auto">
+                    {consultandoDetalhe ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Consultar
+                  </Button>
+                </div>
+                {historicoDetalhe.map((item) => (
+                  <pre key={item.id} className="overflow-x-auto rounded bg-muted p-2 text-xs">{JSON.stringify(item.resultado.detalhe, null, 2)}</pre>
+                ))}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="emitir">
+            <Card className="mt-4">
+              <CardContent className="space-y-2 p-4">
+                <p className="text-sm font-medium">Emitir DAS de uma parcela</p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
+                  <Input placeholder="AAAAMM" value={parcelaParaEmitir} onChange={(e) => setParcelaParaEmitir(e.target.value)} className="w-28" />
+                  <Button size="sm" onClick={gerarDasParcelamento} disabled={gerandoDasParcelamento} className="w-full sm:w-auto">
+                    {gerandoDasParcelamento ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Emitir
+                  </Button>
+                </div>
+                {historicoGerarDas.length > 0 && (
+                  <div className="space-y-2">
+                    {historicoGerarDas.map((item) => (
+                      <div key={item.id} className="flex flex-col gap-2 rounded-md border p-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+                        <span>Parcela {item.resultado.parcelaParaEmitir}</span>
+                        {item.resultado.documentoUrl && <Button size="sm" variant="outline" onClick={() => window.open(item.resultado.documentoUrl, '_blank', 'noopener,noreferrer')}>Ver PDF</Button>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
       )}
     </LayoutPrincipal>
