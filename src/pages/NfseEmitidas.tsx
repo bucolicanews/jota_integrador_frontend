@@ -679,10 +679,16 @@ export default function NfseEmitidas() {
       </Card>
 
       <Tabs value={aba} onValueChange={(v) => setAba(v as 'rascunho' | 'emitidas' | 'canceladas')} className="mb-4">
-        <TabsList>
-          <TabsTrigger value="rascunho">Rascunho ({contagemPorAba.rascunho})</TabsTrigger>
-          <TabsTrigger value="emitidas">Emitidas ({contagemPorAba.emitidas})</TabsTrigger>
-          <TabsTrigger value="canceladas">Canceladas ({contagemPorAba.canceladas})</TabsTrigger>
+        <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="rascunho" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Rascunho ({contagemPorAba.rascunho})
+          </TabsTrigger>
+          <TabsTrigger value="emitidas" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Emitidas ({contagemPorAba.emitidas})
+          </TabsTrigger>
+          <TabsTrigger value="canceladas" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Canceladas ({contagemPorAba.canceladas})
+          </TabsTrigger>
         </TabsList>
       </Tabs>
 
