@@ -171,7 +171,11 @@ export default function MeiDeclaracaoAnual() {
                         Teve empregado no ano
                       </label>
                     </div>
-                    <Button variant="destructive" className="w-full sm:w-auto" onClick={() => { setConfirmacaoAno(''); setDialogTransmitirAberto(true); }}>
+                    <Button
+                      variant="destructive"
+                      className="hidden w-full sm:w-auto md:inline-flex"
+                      onClick={() => { setConfirmacaoAno(''); setDialogTransmitirAberto(true); }}
+                    >
                       Transmitir declaração anual
                     </Button>
                     {historicoTransmissaoAnual.length > 0 && (
