@@ -1,15 +1,31 @@
 import { useForm } from 'react-hook-form';
+import { useSelector } from 'react-redux';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { criarFuncionario, atualizarFuncionario } from '../../servicos/folhaPagamento';
+import { listarPapeis } from '../../servicos/papeis';
 import { showSuccess } from '../../utils/toast';
+import CartaoLinkAcesso from '../auth/CartaoLinkAcesso';
 import SecaoRubricasFixasFuncionario from './SecaoRubricasFixasFuncionario';
 import SecaoDocumentosFuncionario from './SecaoDocumentosFuncionario';
+
+// Mesmo filtro de GerenciarUsuarios.tsx (opcoesPapelPara) -- espelha resolverVinculoPermitido()
+// do backend, só conveniência de UI, o backend revalida tudo. Funcionário só existe em
+// escopo empresa, por isso sempre exclui EMPRESARIO_DONO (nunca faz sentido um funcionário
+// virar "dono" via esse cadastro). Papel de SISTEMA (OPERADOR_EMPRESA/OPERADOR_CONTADOR)
+// também fica fora daqui, por pedido explícito -- só customizado (criado em /admin/papeis)
+// aparece pra escolher o acesso do funcionário, nunca o papel de sistema pronto de fábrica.
+function opcoesPapelParaFuncionario(papelCriador, todosOsPapeis) {
+  if (papelCriador === 'SUPER_ADMIN' || papelCriador === 'CONTADOR_DONO' || papelCriador === 'EMPRESARIO_DONO') {
+    return todosOsPapeis.filter((p) => p.escopo === 'empresa' && p.nome !== 'EMPRESARIO_DONO' && !p.sistema);
+  }
+  return [];
+}
 
 const CATEGORIAS_ESOCIAL = [
   { valor: '', rotulo: 'Não informado' },
@@ -42,6 +58,20 @@ export default function FormFuncionario({ empresaId, funcionarioInicial, onSaveC
   const isEditing = !!funcionarioInicial;
   const [erroGeral, setErroGeral] = useState(null);
   const [diasFolgaFixos, setDiasFolgaFixos] = useState(funcionarioInicial?.diasFolgaFixos ?? []);
+  const [temAcesso, setTemAcesso] = useState(false);
+  const [papeis, setPapeis] = useState([]);
+  const [linkAcessoGerado, setLinkAcessoGerado] = useState(null);
+  const papelAtor = useSelector((state) => state.autenticacao.usuario?.papel);
+  const opcoesPapel = opcoesPapelParaFuncionario(papelAtor, papeis);
+
+  useEffect(() => {
+    if (isEditing) return;
+    // Sempre passa empresaId explícito -- sem isso, CONTADOR_DONO/SUPER_ADMIN agindo em
+    // nome de uma empresa-cliente recebiam o filtro do PRÓPRIO escopo (contador/global),
+    // nunca o da empresa-cliente -- só os papéis de sistema (sempre globais, aparecem em
+    // qualquer filtro) apareciam, papel customizado daquela empresa nunca vinha.
+    listarPapeis(empresaId).then(setPapeis).catch(() => setPapeis([]));
+  }, [isEditing, empresaId]);
 
   const {
     register,
@@ -75,6 +105,8 @@ export default function FormFuncionario({ empresaId, funcionarioInicial, onSaveC
       enderecoBairro: funcionarioInicial?.enderecoBairro ?? '',
       enderecoMunicipioCodigoIbge: funcionarioInicial?.enderecoMunicipioCodigoIbge ?? '',
       enderecoUf: funcionarioInicial?.enderecoUf ?? '',
+      acessoEmail: '',
+      acessoPapel: '',
     },
   });
 
@@ -116,7 +148,11 @@ export default function FormFuncionario({ empresaId, funcionarioInicial, onSaveC
           ...camposFicha,
         });
       } else {
-        await criarFuncionario(empresaId, {
+        if (temAcesso && (!dados.acessoEmail || !dados.acessoPapel)) {
+          setErroGeral('Informe e-mail e permissão de acesso, ou desmarque "tem acesso ao sistema".');
+          return;
+        }
+        const resultado = await criarFuncionario(empresaId, {
           nome: dados.nome,
           cpf: dados.cpf,
           pis: dados.pis || null,
@@ -126,13 +162,32 @@ export default function FormFuncionario({ empresaId, funcionarioInicial, onSaveC
           qtdeDependentes: Number(dados.qtdeDependentes) || 0,
           dataAdmissao: dados.dataAdmissao,
           ...camposFicha,
+          acessoEmail: temAcesso ? dados.acessoEmail : null,
+          acessoPapel: temAcesso ? dados.acessoPapel : null,
         });
+        if (resultado.usuario?.linkAcesso) {
+          showSuccess('Funcionário cadastrado com sucesso.');
+          setLinkAcessoGerado(resultado.usuario.linkAcesso);
+          return;
+        }
       }
       showSuccess(`Funcionário ${isEditing ? 'atualizado' : 'cadastrado'} com sucesso.`);
       onSaveComplete();
     } catch (erro) {
       setErroGeral(erro.message ?? 'Não foi possível salvar o funcionário');
     }
+  }
+
+  if (linkAcessoGerado) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">Acesso ao sistema criado pro funcionário.</p>
+        <CartaoLinkAcesso link={linkAcessoGerado} />
+        <Button type="button" className="w-full" onClick={onSaveComplete}>
+          Concluir
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -202,6 +257,36 @@ export default function FormFuncionario({ empresaId, funcionarioInicial, onSaveC
               </div>
             )}
           </div>
+
+          {!isEditing && (
+            <div className="space-y-3 rounded-md border border-input p-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <Checkbox checked={temAcesso} onCheckedChange={(v) => setTemAcesso(Boolean(v))} />
+                Funcionário tem acesso ao sistema
+              </label>
+              {temAcesso && (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>E-mail de acesso *</Label>
+                    <Input type="email" {...register('acessoEmail', { required: temAcesso })} />
+                    {errors.acessoEmail && <p className="text-xs text-destructive">Obrigatório</p>}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Permissão de acesso *</Label>
+                    <select {...register('acessoPapel', { required: temAcesso })} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                      <option value="">Selecione</option>
+                      {opcoesPapel.map((p) => (
+                        <option key={p.id} value={p.nome}>
+                          {p.nome}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.acessoPapel && <p className="text-xs text-destructive">Obrigatório</p>}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="escala" className="space-y-3">
