@@ -644,12 +644,12 @@ function FormTarefa({
 
   return (
     <form onSubmit={handleSubmit(aoSubmeter)} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 px-1">
         <Label>Título *</Label>
         <Input {...register('titulo', { required: true, minLength: 1 })} />
         {errors.titulo && <p className="text-xs text-destructive">Obrigatório</p>}
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 px-1">
         <Label>Descrição</Label>
         <Textarea rows={3} {...register('descricao')} />
       </div>
