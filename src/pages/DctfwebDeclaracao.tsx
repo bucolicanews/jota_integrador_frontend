@@ -253,12 +253,22 @@ export default function DctfwebDeclaracao() {
       </p>
 
       <Tabs defaultValue="guia" className="w-full">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="guia">Gerar Guia (DARF)</TabsTrigger>
-          <TabsTrigger value="recibo">Consultar Recibo</TabsTrigger>
-          <TabsTrigger value="completa">Declaração Completa</TabsTrigger>
-          <TabsTrigger value="xml">XML da Declaração</TabsTrigger>
-          <TabsTrigger value="transmitir">Transmitir Declaração</TabsTrigger>
+        <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="guia" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Gerar Guia (DARF)
+          </TabsTrigger>
+          <TabsTrigger value="recibo" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Consultar Recibo
+          </TabsTrigger>
+          <TabsTrigger value="completa" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Declaração Completa
+          </TabsTrigger>
+          <TabsTrigger value="xml" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            XML da Declaração
+          </TabsTrigger>
+          <TabsTrigger value="transmitir" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Transmitir Declaração
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="guia">

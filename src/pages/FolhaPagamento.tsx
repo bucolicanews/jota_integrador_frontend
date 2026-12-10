@@ -22,11 +22,19 @@ export default function FolhaPagamento() {
       </h1>
 
       <Tabs value={abaAtiva} onValueChange={setAbaAtiva}>
-        <TabsList className="mb-4 flex h-auto w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="calcular">Calcular Folha</TabsTrigger>
-          <TabsTrigger value="funcionarios">Funcionários</TabsTrigger>
-          <TabsTrigger value="rubricas">Rubricas</TabsTrigger>
-          <TabsTrigger value="configuracao">Configuração</TabsTrigger>
+        <TabsList className="mb-4 flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="calcular" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Calcular Folha
+          </TabsTrigger>
+          <TabsTrigger value="funcionarios" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Funcionários
+          </TabsTrigger>
+          <TabsTrigger value="rubricas" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Rubricas
+          </TabsTrigger>
+          <TabsTrigger value="configuracao" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Configuração
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="calcular">

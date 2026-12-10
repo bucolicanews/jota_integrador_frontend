@@ -166,16 +166,16 @@ export default function ContabilConfiguracoesFiscais() {
         {empresa && (
           <>
             <div className="mb-4 border-b border-gray-200">
-              <div className="flex gap-1">
+              <div className="flex flex-col items-center gap-1 sm:flex-row sm:flex-wrap">
                 {ABAS.map((aba) => (
                   <button
                     key={aba.id}
                     type="button"
                     onClick={() => setAbaAtiva(aba.id)}
-                    className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${
+                    className={`w-[95%] whitespace-normal border-b-2 px-3 py-2 text-sm font-medium sm:w-auto sm:shrink-0 sm:whitespace-nowrap ${
                       abaAtiva === aba.id
                         ? 'border-blue-600 text-blue-700'
-                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                        : 'border-transparent text-gray-600 hover:text-gray-900'
                     }`}
                   >
                     {aba.rotulo}
