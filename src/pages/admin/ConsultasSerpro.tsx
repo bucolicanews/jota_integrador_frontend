@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { FileSearch, Loader2, Search } from 'lucide-react';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { listarRelatorioConsultasSerpro } from '../../servicos/custosConsultasSerpro';
+import { listarCustosConsultasSerpro, listarRelatorioConsultasSerpro } from '../../servicos/custosConsultasSerpro';
 import { showError } from '../../utils/toast';
 
 const formatarMoeda = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 }).format(v ?? 0);
@@ -128,6 +128,66 @@ function AbaCustoConsultasSerpro() {
   );
 }
 
+/** Tabela de preços por serviço SERPRO -- só leitura aqui, edição continua em Configurações. */
+function AbaTabelaPrecos() {
+  const [custos, setCustos] = useState<any[]>([]);
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    listarCustosConsultasSerpro()
+      .then(setCustos)
+      .catch((e: any) => showError(e.message))
+      .finally(() => setCarregando(false));
+  }, []);
+
+  return (
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="text-base">Tabela de preços por serviço SERPRO</CardTitle>
+        <CardDescription>
+          Custo real (R$) que a Jota paga e o preço de venda ao cliente, por serviço -- edição fica em Configurações → Custos SERPRO.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {carregando ? (
+          <div className="flex justify-center py-6">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>id_sistema</TableHead>
+                  <TableHead className="text-right">Custo (R$)</TableHead>
+                  <TableHead className="text-right">Preço de venda (R$)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {custos.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="h-16 text-center text-muted-foreground">
+                      Nenhum custo configurado ainda.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  custos.map((c) => (
+                    <TableRow key={c.idSistema}>
+                      <TableCell className="font-mono text-sm">{c.idSistema}</TableCell>
+                      <TableCell className="text-right">{formatarMoeda(c.custoReais)}</TableCell>
+                      <TableCell className="text-right">{c.precoVendaReais === null || c.precoVendaReais === undefined ? '—' : formatarMoeda(c.precoVendaReais)}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function ConsultasSerpro() {
   const { usuario } = useSelector((state: any) => state.autenticacao);
   const podeVer = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO'].includes(usuario?.papel);
@@ -148,12 +208,19 @@ export default function ConsultasSerpro() {
         <FileSearch className="mr-2 h-6 w-6" /> Consultas SERPRO
       </h1>
 
-      <Tabs defaultValue="custo" className="w-full">
+      <Tabs defaultValue="precos" className="w-full">
         <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
+          <TabsTrigger value="precos" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
+            Tabela de Preços
+          </TabsTrigger>
           <TabsTrigger value="custo" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
             Custo
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="precos" className="mt-4">
+          <AbaTabelaPrecos />
+        </TabsContent>
 
         <TabsContent value="custo" className="mt-4">
           <AbaCustoConsultasSerpro />
