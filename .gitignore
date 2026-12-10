@@ -11,6 +11,7 @@ build/
 # Variáveis de ambiente — nunca versionar
 .env
 .env.*
+.env_*
 !.env.example
 
 # Testes

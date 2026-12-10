@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "start": "vite preview --host 0.0.0.0 --port ${PORT:-4028}",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "postinstall": "git config core.hooksPath .githooks"

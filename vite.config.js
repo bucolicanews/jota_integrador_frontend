@@ -15,4 +15,8 @@ export default defineConfig({
   server: {
     port: 4028,
   },
+  preview: {
+    host: true,
+    port: 4028,
+  },
 });
