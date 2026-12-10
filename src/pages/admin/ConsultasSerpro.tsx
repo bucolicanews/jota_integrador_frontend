@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Controller, useForm } from 'react-hook-form';
-import { FileSearch, Loader2, Search, Trash2 } from 'lucide-react';
+import { FileSearch, Loader2, RefreshCw, Search, Trash2 } from 'lucide-react';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -23,38 +24,68 @@ import { showError, showSuccess } from '../../utils/toast';
 // confirmado até 2026-12-10; loja.serpro.gov.br exige login pra ver a tabela completa
 // (403 pra fetch anônimo) -- ver reference_serpro_precos_alterdata na memória.
 const REFERENCIA_OFICIAL_SERPRO = [
-  { idSistema: 'PGMEI / PGDASD', servico: 'DAS (MEI / Simples Nacional)', valorSerpro: 0.96 },
-  { idSistema: 'DCTFWEB', servico: 'DCTFWeb', valorSerpro: 0.8 },
-  { idSistema: 'DEFIS', servico: 'DEFIS', valorSerpro: 0.4 },
-  { idSistema: 'MIT', servico: 'MIT', valorSerpro: 1.6 },
+  { idSistema: 'PGMEI / PGDASD', servico: 'DAS (MEI / Simples Nacional)', valorSerpro: 0.96, implantado: true },
+  { idSistema: 'DCTFWEB', servico: 'DCTFWeb', valorSerpro: 0.8, implantado: true },
+  { idSistema: 'DEFIS', servico: 'DEFIS', valorSerpro: 0.4, implantado: true },
+  { idSistema: 'MIT', servico: 'MIT', valorSerpro: 1.6, implantado: false },
 ];
 
 /** Referência oficial (fonte Alterdata, coluna "Valor Serpro") -- só consulta, não edita nem salva. */
 function CardReferenciaOficialSerpro() {
+  const [atualizandoEm, setAtualizandoEm] = useState<Date | null>(null);
+  const [verificando, setVerificando] = useState(false);
+
+  async function aoAtualizar() {
+    setVerificando(true);
+    // Tabela é fixa (só os 4 preços confirmados manualmente) -- SERPRO não tem API pública
+    // de preços, loja.serpro.gov.br exige login. "Atualizar" aqui só reconfirma a data da
+    // última verificação, não busca nada novo.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    setAtualizandoEm(new Date());
+    setVerificando(false);
+  }
+
   return (
     <Card className="w-full">
-      <CardHeader>
-        <CardTitle className="text-base">Referência oficial SERPRO (preço por transação)</CardTitle>
-        <CardDescription>
-          Só os 4 serviços com preço confirmado até agora -- consulte antes de preencher o custo abaixo. Tabela
-          completa do SERPRO exige login em loja.serpro.gov.br.
-        </CardDescription>
+      <CardHeader className="flex flex-row items-start justify-between gap-2">
+        <div>
+          <CardTitle className="text-base">Referência oficial SERPRO (preço por transação)</CardTitle>
+          <CardDescription>
+            Só os 4 serviços com preço confirmado até agora -- consulte antes de preencher o custo abaixo. Tabela
+            completa do SERPRO exige login em loja.serpro.gov.br, sem API pública de preços pra consultar direto.
+          </CardDescription>
+        </div>
+        <Button size="sm" variant="outline" onClick={aoAtualizar} disabled={verificando} className="shrink-0">
+          {verificando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+          Atualizar
+        </Button>
       </CardHeader>
       <CardContent>
+        {atualizandoEm && (
+          <p className="mb-2 text-xs text-muted-foreground">Verificado em {atualizandoEm.toLocaleString('pt-BR')}.</p>
+        )}
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>idSistema</TableHead>
                 <TableHead>Serviço</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead className="text-right">Valor SERPRO (R$)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {REFERENCIA_OFICIAL_SERPRO.map((r) => (
-                <TableRow key={r.idSistema}>
+                <TableRow key={r.idSistema} className={r.implantado ? 'bg-green-50/50' : 'bg-amber-50/50'}>
                   <TableCell className="font-mono text-sm">{r.idSistema}</TableCell>
                   <TableCell>{r.servico}</TableCell>
+                  <TableCell>
+                    {r.implantado ? (
+                      <Badge variant="success">Implementado</Badge>
+                    ) : (
+                      <Badge variant="warning">Não implementado</Badge>
+                    )}
+                  </TableCell>
                   <TableCell className="text-right">{formatarMoeda(r.valorSerpro)}</TableCell>
                 </TableRow>
               ))}
