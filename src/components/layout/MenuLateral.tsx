@@ -3,8 +3,13 @@ import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
 import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Input } from '@/components/ui/input';
 import { useModulosLicenciados } from '../../hooks/useModulosLicenciados';
 import { listarPermissoesUsuario } from '../../servicos/usuarios';
+
+// Sem acento, sem caixa -- mesmo princípio da busca rápida de produtos do DeliveryHub
+// e da busca de notas fiscais (src/pages/NotasFiscais.tsx).
+const normalizarBusca = (texto: string) => texto.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
 
 // Espelha papelExigeChecagemGranular() do backend (src/auth/dominio/permissao.ts) --
 // OPERADOR_CONTADOR/OPERADOR_EMPRESA (funcionário) e ADMIN_FINANCEIRO/ADMIN_SUPORTE
@@ -318,6 +323,8 @@ export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
   // null enquanto não sabe (carregando ou não-restrito) -- itens com `recurso` ficam
   // ocultos até resolver, nunca aparecem "de relance" pra depois desaparecer.
   const [minhasPermissoes, setMinhasPermissoes] = useState<Set<string> | null>(null);
+  const [busca, setBusca] = useState('');
+  const buscaNormalizada = normalizarBusca(busca.trim());
 
   useEffect(() => {
     if (!restrito || !usuario?.id) {
@@ -339,12 +346,27 @@ export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
       <div className="px-4 pb-4">
         <span className="text-lg font-bold text-primary">{ehEmpresa ? 'JOTA FISCAL' : 'JOTA CONTÁBIL'}</span>
       </div>
+      <div className="px-4 pb-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar no menu..."
+            className="pl-9"
+          />
+        </div>
+      </div>
       {SECOES_MENU.map((secao) => {
+        const secaoBate = buscaNormalizada !== '' && normalizarBusca(secao.titulo).includes(buscaNormalizada);
         const itensVisiveis = secao.itens.filter(
           (item) =>
             (!item.modulo || PAPEIS_PLATAFORMA.includes(usuario?.papel) || temModulo(item.modulo)) &&
             (!item.papeis || item.papeis.includes(usuario?.papel)) &&
-            temAcessoAoItem(item),
+            temAcessoAoItem(item) &&
+            // Título da seção bate (ex: "Simples Nacional") -- mostra todos os itens dela,
+            // não só o que também bate no nome. Sem busca ou nome do item bate -- comportamento normal.
+            (!buscaNormalizada || secaoBate || normalizarBusca(item.nome).includes(buscaNormalizada)),
         );
         if (itensVisiveis.length === 0) return null;
         return (
