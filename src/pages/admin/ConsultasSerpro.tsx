@@ -139,16 +139,22 @@ function CardReferenciaOficialSerpro() {
   );
 }
 
-// Catálogo oficial idSistema do Integra Contador/SERPRO (apicenter.estaleiro.serpro.gov.br),
-// ver reference_serpro_catalogo_idsistema_idservico na memória -- cada par idSistema/idServico
-// ainda precisa ser confirmado contra o ambiente real antes de ir pra produção, mas o idSistema
-// em si (pra identificar o custo configurado aqui) já é o catálogo oficial completo.
-const OPCOES_ID_SISTEMA = [
-  'PGDASD', 'PGMEI', 'DCTFWEB', 'PROCURACOES', 'SICALC', 'CAIXAPOSTAL', 'PAGTOWEB',
-  'AUTENTICAPROCURADOR', 'SITFIS', 'REGIMEAPURACAO', 'DTE', 'CCMEI', 'EVENTOSATUALIZACAO',
-  'DEFIS', 'DASNSIMEI', 'PARCSN', 'PARCSN-ESP', 'PERTSN', 'RELPSN', 'PARCMEI', 'PARCMEI-ESP',
-  'PERTMEI', 'RELPMEI', 'PNRCONTADOR', 'EPROCESSO',
-];
+// Só os sistemas com integração real no backend (ver src/das/ -- DCTFWEB/DEFIS têm
+// usecases implementados, MIT não tem nenhum ainda). Catálogo oficial completo (25
+// idSistema, apicenter.estaleiro.serpro.gov.br) fica em reference_serpro_catalogo_idsistema_idservico
+// na memória pra quando o próximo sistema do roadmap for implementado.
+const OPCOES_ID_SISTEMA = ['PGMEI', 'PGDASD', 'DCTFWEB', 'DEFIS'];
+
+// Estimativa de custo (Faixa 1, emissão completa) pros 4 sistemas com preço oficial
+// confirmado -- ver TABELA_CONSULTA/EMISSAO/DECLARACAO acima e reference_serpro_precos_oficiais_loja
+// na memória. Sugestão só, admin pode sobrescrever antes de salvar.
+const CUSTO_SUGERIDO_POR_SISTEMA: Record<string, number> = {
+  PGMEI: 0.96,
+  PGDASD: 0.96,
+  DCTFWEB: 0.8,
+  DEFIS: 0.4,
+  MIT: 1.6,
+};
 
 interface DadosNovoCusto {
   idSistema: string;
@@ -288,8 +294,18 @@ function AbaTabelaPrecos() {
     handleSubmit,
     control,
     reset,
+    setValue,
     formState: { isSubmitting, errors },
   } = useForm<DadosNovoCusto>({ defaultValues: { idSistema: '', custoReais: 0, precoVendaReais: undefined } });
+
+  // Preenche o custo com a estimativa conhecida (Faixa 1, ver TABELA_CONSULTA/EMISSAO/DECLARACAO
+  // acima) ao escolher o sistema -- só num cadastro novo, nunca sobrescreve edição em andamento.
+  function aoSelecionarIdSistema(idSistema: string) {
+    setValue('idSistema', idSistema);
+    if (!editando && CUSTO_SUGERIDO_POR_SISTEMA[idSistema] !== undefined) {
+      setValue('custoReais', CUSTO_SUGERIDO_POR_SISTEMA[idSistema]);
+    }
+  }
 
   function carregar() {
     setCarregando(true);
@@ -356,7 +372,7 @@ function AbaTabelaPrecos() {
               name="idSistema"
               rules={{ required: true }}
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange} disabled={!!editando}>
+                <Select value={field.value} onValueChange={aoSelecionarIdSistema} disabled={!!editando}>
                   <SelectTrigger className="w-48">
                     <SelectValue placeholder="Selecione..." />
                   </SelectTrigger>
