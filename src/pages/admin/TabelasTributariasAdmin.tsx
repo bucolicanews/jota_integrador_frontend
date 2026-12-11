@@ -187,16 +187,31 @@ export default function TabelasTributariasAdmin() {
                   </Button>
                 </div>
                 {fields.map((field, indice) => (
-                  <div key={field.id} className="grid grid-cols-5 items-end gap-2">
-                    <Input type="number" placeholder="Ordem" {...register(`faixas.${indice}.ordem`)} />
-                    <Input type="number" step="0.01" placeholder="Valor de" {...register(`faixas.${indice}.valorDe`)} />
-                    <Input type="number" step="0.01" placeholder="Valor até (vazio = sem teto)" {...register(`faixas.${indice}.valorAte`)} />
-                    <Input type="number" step="0.01" placeholder="Alíquota %" {...register(`faixas.${indice}.aliquotaPercentual`)} />
-                    <div className="flex gap-2">
-                      <Input type="number" step="0.01" placeholder="Parcela deduzir" {...register(`faixas.${indice}.parcelaDeduzir`)} />
-                      <Button type="button" variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => remove(indice)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                  <div key={field.id} className="grid grid-cols-1 gap-2 rounded-md border p-3 sm:grid-cols-5 sm:items-end sm:border-0 sm:p-0">
+                    <div className="space-y-1">
+                      <Label className="text-xs sm:sr-only">Ordem</Label>
+                      <Input type="number" placeholder="Ordem" {...register(`faixas.${indice}.ordem`)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs sm:sr-only">Valor de</Label>
+                      <Input type="number" step="0.01" placeholder="Valor de" {...register(`faixas.${indice}.valorDe`)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs sm:sr-only">Valor até (vazio = sem teto)</Label>
+                      <Input type="number" step="0.01" placeholder="Valor até (vazio = sem teto)" {...register(`faixas.${indice}.valorAte`)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs sm:sr-only">Alíquota %</Label>
+                      <Input type="number" step="0.01" placeholder="Alíquota %" {...register(`faixas.${indice}.aliquotaPercentual`)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs sm:sr-only">Parcela a deduzir</Label>
+                      <div className="flex gap-2">
+                        <Input type="number" step="0.01" placeholder="Parcela deduzir" {...register(`faixas.${indice}.parcelaDeduzir`)} />
+                        <Button type="button" variant="ghost" size="sm" className="h-10 w-10 shrink-0 p-0" onClick={() => remove(indice)}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -267,7 +282,7 @@ export default function TabelasTributariasAdmin() {
       </Card>
 
       <Dialog open={!!tabelaVisualizada} onOpenChange={(aberto) => !aberto && setTabelaVisualizada(null)}>
-        <DialogContent className="max-w-sm md:max-w-[85%]">
+        <DialogContent className="max-h-[85vh] max-w-sm overflow-y-auto md:max-w-xl">
           <DialogHeader>
             <DialogTitle>
               {tabelaVisualizada && TIPOS.find((t) => t.valor === tabelaVisualizada.tipo)?.rotulo} -- vigência{' '}
