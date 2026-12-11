@@ -19,27 +19,80 @@ import {
 } from '../../servicos/custosConsultasSerpro';
 import { showError, showSuccess } from '../../utils/toast';
 
-// Fonte: ajuda.alterdata.com.br (coluna "Valor Serpro", não "Valor Alterdata" -- só o
-// custo real do SERPRO importa pra margem da Jota). Só esses 4 têm preço oficial
-// confirmado até 2026-12-10; loja.serpro.gov.br exige login pra ver a tabela completa
-// (403 pra fetch anônimo) -- ver reference_serpro_precos_alterdata na memória.
-const REFERENCIA_OFICIAL_SERPRO = [
-  { idSistema: 'PGMEI / PGDASD', servico: 'DAS (MEI / Simples Nacional)', valorSerpro: 0.96, implantado: true },
-  { idSistema: 'DCTFWEB', servico: 'DCTFWeb', valorSerpro: 0.8, implantado: true },
-  { idSistema: 'DEFIS', servico: 'DEFIS', valorSerpro: 0.4, implantado: true },
-  { idSistema: 'MIT', servico: 'MIT', valorSerpro: 1.6, implantado: false },
+// Fonte oficial: loja.serpro.gov.br/product/integracontador (usuário colou o conteúdo
+// 2026-12-10 -- fetch direto desse domínio dá 403 pra agente). Cobrança é por CATEGORIA de
+// chamada (não por idSistema fixo), preço cai conforme o volume mensal daquela categoria
+// na plataforma inteira. Supersede a aproximação de 4 números via Alterdata -- ver
+// reference_serpro_precos_oficiais_loja na memória.
+const TABELA_CONSULTA = [
+  { faixa: 1, consumo: '1 – 300', preco: 0.24 },
+  { faixa: 2, consumo: '301 – 1.000', preco: 0.21 },
+  { faixa: 3, consumo: '1.001 – 3.000', preco: 0.18 },
+  { faixa: 4, consumo: '3.001 – 7.000', preco: 0.16 },
+  { faixa: 5, consumo: '7.001 – 15.000', preco: 0.14 },
+  { faixa: 6, consumo: '15.001 – 23.000', preco: 0.11 },
+  { faixa: 7, consumo: '23.001 – 30.000', preco: 0.09 },
+  { faixa: 8, consumo: 'acima de 30.000', preco: 0.06 },
+];
+const TABELA_EMISSAO = [
+  { faixa: 1, consumo: '1 – 500', preco: 0.32 },
+  { faixa: 2, consumo: '501 – 5.000', preco: 0.29 },
+  { faixa: 3, consumo: '5.001 – 10.000', preco: 0.26 },
+  { faixa: 4, consumo: '10.001 – 15.000', preco: 0.22 },
+  { faixa: 5, consumo: '15.001 – 25.000', preco: 0.19 },
+  { faixa: 6, consumo: '25.001 – 35.000', preco: 0.16 },
+  { faixa: 7, consumo: '35.001 – 50.000', preco: 0.12 },
+  { faixa: 8, consumo: 'acima de 50.000', preco: 0.08 },
+];
+const TABELA_DECLARACAO = [
+  { faixa: 1, consumo: '1 – 100', preco: 0.4 },
+  { faixa: 2, consumo: '101 – 500', preco: 0.36 },
+  { faixa: 3, consumo: '501 – 1.000', preco: 0.32 },
+  { faixa: 4, consumo: '1.001 – 3.000', preco: 0.28 },
+  { faixa: 5, consumo: '3.001 – 5.000', preco: 0.24 },
+  { faixa: 6, consumo: '5.001 – 8.000', preco: 0.2 },
+  { faixa: 7, consumo: '8.001 – 10.000', preco: 0.16 },
+  { faixa: 8, consumo: 'acima de 10.000', preco: 0.12 },
 ];
 
-/** Referência oficial (fonte Alterdata, coluna "Valor Serpro") -- só consulta, não edita nem salva. */
+function TabelaFaixaCategoria({ titulo, linhas }: { titulo: string; linhas: { faixa: number; consumo: string; preco: number }[] }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-2 text-sm font-semibold">{titulo}</p>
+      <div className="overflow-x-auto rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Faixa</TableHead>
+              <TableHead>Consumo mensal</TableHead>
+              <TableHead className="text-right">Preço (R$)</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {linhas.map((l) => (
+              <TableRow key={l.faixa}>
+                <TableCell>{l.faixa}</TableCell>
+                <TableCell className="whitespace-nowrap">{l.consumo}</TableCell>
+                <TableCell className="text-right">{formatarMoeda(l.preco)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+/** Tabela oficial (fonte loja.serpro.gov.br) -- só consulta, não edita nem salva. */
 function CardReferenciaOficialSerpro() {
   const [atualizandoEm, setAtualizandoEm] = useState<Date | null>(null);
   const [verificando, setVerificando] = useState(false);
 
   async function aoAtualizar() {
     setVerificando(true);
-    // Tabela é fixa (só os 4 preços confirmados manualmente) -- SERPRO não tem API pública
-    // de preços, loja.serpro.gov.br exige login. "Atualizar" aqui só reconfirma a data da
-    // última verificação, não busca nada novo.
+    // Tabela é fixa (copiada manualmente da loja SERPRO) -- sem API pública de preços,
+    // loja.serpro.gov.br exige login. "Atualizar" aqui só reconfirma a data da última
+    // verificação, não busca nada novo.
     await new Promise((resolve) => setTimeout(resolve, 400));
     setAtualizandoEm(new Date());
     setVerificando(false);
@@ -49,10 +102,11 @@ function CardReferenciaOficialSerpro() {
     <Card className="w-full">
       <CardHeader className="flex flex-row items-start justify-between gap-2">
         <div>
-          <CardTitle className="text-base">Referência oficial SERPRO (preço por transação)</CardTitle>
+          <CardTitle className="text-base">Tabela oficial de preços SERPRO (loja.serpro.gov.br)</CardTitle>
           <CardDescription>
-            Só os 4 serviços com preço confirmado até agora -- consulte antes de preencher o custo abaixo. Tabela
-            completa do SERPRO exige login em loja.serpro.gov.br, sem API pública de preços pra consultar direto.
+            Cobrança por categoria de chamada -- Consulta, Emissão ou Declaração -- com preço decrescente conforme o
+            volume mensal daquela categoria na plataforma inteira (não é por idSistema). Ex: uma emissão completa de
+            DAS na Faixa 1 soma Declaração (0,40) + Emissão (0,32) + Consulta (0,24) = R$ 0,96.
           </CardDescription>
         </div>
         <Button size="sm" variant="outline" onClick={aoAtualizar} disabled={verificando} className="shrink-0">
@@ -62,35 +116,23 @@ function CardReferenciaOficialSerpro() {
       </CardHeader>
       <CardContent>
         {atualizandoEm && (
-          <p className="mb-2 text-xs text-muted-foreground">Verificado em {atualizandoEm.toLocaleString('pt-BR')}.</p>
+          <p className="mb-3 text-xs text-muted-foreground">Verificado em {atualizandoEm.toLocaleString('pt-BR')}.</p>
         )}
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>idSistema</TableHead>
-                <TableHead>Serviço</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Valor SERPRO (R$)</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {REFERENCIA_OFICIAL_SERPRO.map((r) => (
-                <TableRow key={r.idSistema} className={r.implantado ? 'bg-green-50/50' : 'bg-amber-50/50'}>
-                  <TableCell className="font-mono text-sm">{r.idSistema}</TableCell>
-                  <TableCell>{r.servico}</TableCell>
-                  <TableCell>
-                    {r.implantado ? (
-                      <Badge variant="success">Implementado</Badge>
-                    ) : (
-                      <Badge variant="warning">Não implementado</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">{formatarMoeda(r.valorSerpro)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Implementados:</span>
+          <Badge variant="success">PGMEI</Badge>
+          <Badge variant="success">PGDASD</Badge>
+          <Badge variant="success">DCTFWEB</Badge>
+          <Badge variant="success">DEFIS</Badge>
+          <span className="ml-2 text-muted-foreground">Não implementado:</span>
+          <Badge variant="warning">MIT</Badge>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <TabelaFaixaCategoria titulo="Consulta" linhas={TABELA_CONSULTA} />
+          <TabelaFaixaCategoria titulo="Emissão" linhas={TABELA_EMISSAO} />
+          <TabelaFaixaCategoria titulo="Declaração" linhas={TABELA_DECLARACAO} />
         </div>
       </CardContent>
     </Card>
