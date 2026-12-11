@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
-import { Loader2, PlusCircle, Trash2, Landmark } from 'lucide-react';
+import { Eye, Loader2, PlusCircle, Trash2, Landmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
 import { listarTabelasTributariasGlobais, criarTabelaTributariaGlobal, encerrarVigenciaTabelaTributariaGlobal } from '../../servicos/tabelasTributarias';
 import { showError, showSuccess } from '../../utils/toast';
@@ -18,10 +19,21 @@ const TIPOS = [
   { valor: 'inss_patronal', rotulo: 'INSS patronal -- alíquota única' },
 ];
 
+const ROTULOS_PARAMETRO: Record<string, string> = {
+  isencao_ate: 'Isenção até',
+  redutor_ate: 'Redutor até',
+  redutor_constante: 'Redutor constante',
+  redutor_coeficiente: 'Redutor coeficiente',
+  deducao_por_dependente: 'Dedução por dependente',
+  desconto_simplificado: 'Desconto simplificado',
+  aliquota_percentual: 'Alíquota (%)',
+};
+
 export default function TabelasTributariasAdmin() {
   const [tabelas, setTabelas] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [processando, setProcessando] = useState<string | null>(null);
+  const [tabelaVisualizada, setTabelaVisualizada] = useState<any | null>(null);
 
   const { register, control, handleSubmit, watch, reset, formState: { isSubmitting } } = useForm({
     defaultValues: {
@@ -233,11 +245,16 @@ export default function TabelasTributariasAdmin() {
                         </TableCell>
                         <TableCell className="text-sm">{t.descricao ?? '—'}</TableCell>
                         <TableCell className="text-right">
-                          {!t.vigenciaFim && (
-                            <Button size="sm" variant="outline" onClick={() => encerrar(t.id)} disabled={processando === t.id}>
-                              {processando === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Encerrar'}
+                          <div className="flex justify-end gap-2">
+                            <Button size="sm" variant="ghost" onClick={() => setTabelaVisualizada(t)}>
+                              <Eye className="mr-1.5 h-3.5 w-3.5" /> Ver
                             </Button>
-                          )}
+                            {!t.vigenciaFim && (
+                              <Button size="sm" variant="outline" onClick={() => encerrar(t.id)} disabled={processando === t.id}>
+                                {processando === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Encerrar'}
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))
@@ -248,6 +265,66 @@ export default function TabelasTributariasAdmin() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={!!tabelaVisualizada} onOpenChange={(aberto) => !aberto && setTabelaVisualizada(null)}>
+        <DialogContent className="max-w-sm md:max-w-[85%]">
+          <DialogHeader>
+            <DialogTitle>
+              {tabelaVisualizada && TIPOS.find((t) => t.valor === tabelaVisualizada.tipo)?.rotulo} -- vigência{' '}
+              {tabelaVisualizada?.vigenciaInicio}
+            </DialogTitle>
+          </DialogHeader>
+          {tabelaVisualizada && (
+            <div className="space-y-4">
+              {tabelaVisualizada.descricao && <p className="text-sm text-muted-foreground">{tabelaVisualizada.descricao}</p>}
+
+              {Object.keys(tabelaVisualizada.parametros ?? {}).length > 0 && (
+                <div>
+                  <p className="mb-1.5 text-xs font-medium text-muted-foreground">Parâmetros</p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {Object.entries(tabelaVisualizada.parametros).map(([chave, valor]) => (
+                      <div key={chave} className="rounded-md border px-3 py-2 text-sm">
+                        <span className="text-muted-foreground">{ROTULOS_PARAMETRO[chave] ?? chave}: </span>
+                        <span className="font-medium">{String(valor)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(tabelaVisualizada.faixas ?? []).length > 0 && (
+                <div>
+                  <p className="mb-1.5 text-xs font-medium text-muted-foreground">Faixas</p>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Ordem</TableHead>
+                          <TableHead className="text-right">Valor de</TableHead>
+                          <TableHead className="text-right">Valor até</TableHead>
+                          <TableHead className="text-right">Alíquota %</TableHead>
+                          <TableHead className="text-right">Parcela a deduzir</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {tabelaVisualizada.faixas.map((f: any, i: number) => (
+                          <TableRow key={i}>
+                            <TableCell>{f.ordem}</TableCell>
+                            <TableCell className="text-right">{f.valorDe}</TableCell>
+                            <TableCell className="text-right">{f.valorAte ?? 'sem teto'}</TableCell>
+                            <TableCell className="text-right">{f.aliquotaPercentual}</TableCell>
+                            <TableCell className="text-right">{f.parcelaDeduzir ?? 0}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </LayoutPrincipal>
   );
 }
