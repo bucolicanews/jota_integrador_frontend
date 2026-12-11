@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Controller, useForm } from 'react-hook-form';
-import { FileSearch, Loader2, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { FileSearch, Loader2, Search, Trash2 } from 'lucide-react';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -85,40 +85,17 @@ function TabelaFaixaCategoria({ titulo, linhas }: { titulo: string; linhas: { fa
 
 /** Tabela oficial (fonte loja.serpro.gov.br) -- só consulta, não edita nem salva. */
 function CardReferenciaOficialSerpro() {
-  const [atualizandoEm, setAtualizandoEm] = useState<Date | null>(null);
-  const [verificando, setVerificando] = useState(false);
-
-  async function aoAtualizar() {
-    setVerificando(true);
-    // Tabela é fixa (copiada manualmente da loja SERPRO) -- sem API pública de preços,
-    // loja.serpro.gov.br exige login. "Atualizar" aqui só reconfirma a data da última
-    // verificação, não busca nada novo.
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    setAtualizandoEm(new Date());
-    setVerificando(false);
-  }
-
   return (
     <Card className="w-full">
-      <CardHeader className="flex flex-row items-start justify-between gap-2">
-        <div>
-          <CardTitle className="text-base">Tabela oficial de preços SERPRO (loja.serpro.gov.br)</CardTitle>
-          <CardDescription>
-            Cobrança por categoria de chamada -- Consulta, Emissão ou Declaração -- com preço decrescente conforme o
-            volume mensal daquela categoria na plataforma inteira (não é por idSistema). Ex: uma emissão completa de
-            DAS na Faixa 1 soma Declaração (0,40) + Emissão (0,32) + Consulta (0,24) = R$ 0,96.
-          </CardDescription>
-        </div>
-        <Button size="sm" variant="outline" onClick={aoAtualizar} disabled={verificando} className="shrink-0">
-          {verificando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-          Atualizar
-        </Button>
+      <CardHeader>
+        <CardTitle className="text-base">Tabela oficial de preços SERPRO (loja.serpro.gov.br)</CardTitle>
+        <CardDescription>
+          Cobrança por categoria de chamada -- Consulta, Emissão ou Declaração -- com preço decrescente conforme o
+          volume mensal daquela categoria na plataforma inteira (não é por idSistema). Ex: uma emissão completa de
+          DAS na Faixa 1 soma Declaração (0,40) + Emissão (0,32) + Consulta (0,24) = R$ 0,96.
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        {atualizandoEm && (
-          <p className="mb-3 text-xs text-muted-foreground">Verificado em {atualizandoEm.toLocaleString('pt-BR')}.</p>
-        )}
-
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">Implementados:</span>
           <Badge variant="success">PGMEI</Badge>
