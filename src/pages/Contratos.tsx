@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FileSignature, Layers, ListTree, Loader2, PlusCircle, Settings2 } from 'lucide-react';
+import { Copy, FileSignature, Layers, ListTree, Loader2, PlusCircle, Settings2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -8,10 +8,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
-import { listarContratos } from '../servicos/contratos';
-import { showError } from '../utils/toast';
+import { listarContratos, obterCatalogoTags } from '../servicos/contratos';
+import { showError, showSuccess } from '../utils/toast';
 
 const fmt = (v: number | null) => (v == null ? '—' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v));
+
+// Mirror de TAGS_SISTEMA (backend contratos/dominio/contrato.ts) -- resolvidas
+// automaticamente, nunca preenchidas manualmente pelo usuário no formulário.
+const TAGS_SISTEMA = [
+  'CLIENTE_NOME', 'CLIENTE_RAZAO_SOCIAL', 'CLIENTE_DOCUMENTO', 'CLIENTE_EMAIL', 'CLIENTE_TELEFONE', 'CLIENTE_ENDERECO',
+  'EMPRESA_RAZAO_SOCIAL', 'EMPRESA_NOME_FANTASIA', 'EMPRESA_CNPJ', 'VALOR_TOTAL', 'QUANTIDADE_PARCELAS',
+  'VALOR_PARCELA', 'PRIMEIRO_VENCIMENTO', 'DATA_HOJE',
+];
 
 const STATUS_BADGE: Record<string, { label: string; variant: any }> = {
   rascunho: { label: 'Rascunho', variant: 'secondary' },
@@ -76,6 +84,25 @@ export default function Contratos() {
   }
   useEffect(carregar, [empresaId]);
 
+  async function copiarListaDeTags() {
+    let tagsCustomizadas: any[] = [];
+    try {
+      tagsCustomizadas = await obterCatalogoTags(empresaId!);
+    } catch {
+      tagsCustomizadas = [];
+    }
+    const linhas = [
+      ...TAGS_SISTEMA.map((tag) => `{{${tag}}}`),
+      ...tagsCustomizadas.map((t) => (t.descricao ? `{{${t.nome}}} — ${t.descricao}` : `{{${t.nome}}}`)),
+    ];
+    try {
+      await navigator.clipboard.writeText(linhas.join('\n'));
+      showSuccess('Lista de tags copiada.');
+    } catch {
+      showError('Não foi possível copiar -- seu navegador bloqueou o acesso à área de transferência.');
+    }
+  }
+
   if (!empresaId) return null;
 
   const ativos = contratos.filter((c) => c.status === 'ativo');
@@ -103,6 +130,9 @@ export default function Contratos() {
             <Link to="/contratos/blocos">
               <Layers className="mr-2 h-4 w-4" /> Blocos
             </Link>
+          </Button>
+          <Button variant="outline" className="w-full sm:w-auto" onClick={copiarListaDeTags}>
+            <Copy className="mr-2 h-4 w-4" /> Copiar tags
           </Button>
           <Button asChild className="w-full sm:w-auto">
             <Link to="/contratos/novo">
