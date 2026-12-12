@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import DOMPurify from 'dompurify';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,7 +18,8 @@ import { showError, showSuccess } from '../utils/toast';
 // automaticamente, nunca preenchidas manualmente pelo usuário no formulário.
 const TAGS_SISTEMA = [
   'CLIENTE_NOME', 'CLIENTE_RAZAO_SOCIAL', 'CLIENTE_DOCUMENTO', 'CLIENTE_EMAIL', 'CLIENTE_TELEFONE', 'CLIENTE_ENDERECO',
-  'EMPRESA_RAZAO_SOCIAL', 'EMPRESA_NOME_FANTASIA', 'EMPRESA_CNPJ', 'VALOR_TOTAL', 'QUANTIDADE_PARCELAS', 'DATA_HOJE',
+  'EMPRESA_RAZAO_SOCIAL', 'EMPRESA_NOME_FANTASIA', 'EMPRESA_CNPJ', 'VALOR_TOTAL', 'QUANTIDADE_PARCELAS',
+  'VALOR_PARCELA', 'PRIMEIRO_VENCIMENTO', 'DATA_HOJE',
 ];
 
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -73,13 +75,15 @@ export default function ContratoPreencher() {
         valoresTagsManuais: valoresManuais,
         valorTotal: comValor && valorTotal ? Number(valorTotal) : undefined,
         quantidadeParcelas: comValor && modoParcelamento !== 'unico' ? Number(quantidadeParcelas) : undefined,
+        modo: comValor ? modoParcelamento : undefined,
+        primeiroVencimento: comValor ? primeiroVencimento : undefined,
       })
         .then((r: any) => setPreview(r.conteudoRenderizado))
         .catch(() => {})
         .finally(() => setGerandoPreview(false));
     }, 400);
     return () => clearTimeout(timeout);
-  }, [empresaId, modeloId, clienteId, valoresManuais, comValor, valorTotal, modoParcelamento, quantidadeParcelas]);
+  }, [empresaId, modeloId, clienteId, valoresManuais, comValor, valorTotal, modoParcelamento, quantidadeParcelas, primeiroVencimento]);
 
   async function criar() {
     if (!clienteId) {
@@ -226,7 +230,10 @@ export default function ContratoPreencher() {
               {gerandoPreview && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
             </div>
             {clienteId ? (
-              <div className="whitespace-pre-wrap rounded-md border bg-muted/30 p-4 text-sm">{preview || '...'}</div>
+              <div
+                className="whitespace-pre-wrap rounded-md border bg-muted/30 p-4 text-sm"
+                dangerouslySetInnerHTML={{ __html: preview ? DOMPurify.sanitize(preview) : '...' }}
+              />
             ) : (
               <p className="text-sm text-muted-foreground">Selecione um cliente pra ver o preview.</p>
             )}

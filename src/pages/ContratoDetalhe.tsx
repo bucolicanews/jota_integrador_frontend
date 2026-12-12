@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Copy, Edit, Lock, LockOpen, Loader2, Mail, MessageCircle, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import DOMPurify from 'dompurify';
+import { abrirJanelaVisualizarImprimir } from '../utils/janelaVisualizarImprimir';
+import { AlertTriangle, ArrowLeft, Copy, Edit, Lock, LockOpen, Loader2, Mail, MessageCircle, Plus, Printer, RefreshCw, Trash2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -204,7 +206,9 @@ export default function ContratoDetalhe() {
   function abrirEdicao() {
     setTituloEdicao(contrato.titulo);
     setConteudoEdicao(contrato.conteudoRenderizado);
-    setTipoConteudoEdicao('texto');
+    // conteudoRenderizado não guarda o tipoConteudo original do modelo -- detecta pela
+    // presença de tag HTML (modelo Quill sempre gera <p>, texto simples nunca tem '<').
+    setTipoConteudoEdicao(/<[a-z][\s\S]*>/i.test(contrato.conteudoRenderizado) ? 'html' : 'texto');
     setErroEdicao(null);
     setDialogEditarAberto(true);
     obterCatalogoTags(empresaId!)
@@ -243,6 +247,10 @@ export default function ContratoDetalhe() {
     } finally {
       setProcessando(false);
     }
+  }
+
+  function aoImprimir() {
+    abrirJanelaVisualizarImprimir(contrato.conteudoRenderizado, () => showError('Popup bloqueado! Permita popups para visualizar.'));
   }
 
   function copiarLink() {
@@ -302,6 +310,9 @@ export default function ContratoDetalhe() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={aoImprimir}>
+            <Printer className="mr-2 h-4 w-4" /> Visualizar e imprimir
+          </Button>
           {semLancamento && contrato.contaReceberId && (
             <Button variant="outline" onClick={realizarLancamentoNovamente} disabled={processando}>
               <RefreshCw className="mr-2 h-4 w-4" /> Realizar lançamento novamente
@@ -362,7 +373,10 @@ export default function ContratoDetalhe() {
         <Card className="lg:col-span-2">
           <CardContent className="p-4">
             <Label className="mb-2 block">Conteúdo do contrato</Label>
-            <div className="whitespace-pre-wrap rounded-md border bg-muted/30 p-4 text-sm">{contrato.conteudoRenderizado}</div>
+            <div
+              className="whitespace-pre-wrap rounded-md border bg-muted/30 p-4 text-sm"
+              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(contrato.conteudoRenderizado) }}
+            />
           </CardContent>
         </Card>
 

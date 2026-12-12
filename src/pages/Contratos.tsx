@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FileSignature, ListTree, Loader2, PlusCircle, Settings2 } from 'lucide-react';
+import { FileSignature, Layers, ListTree, Loader2, PlusCircle, Settings2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -97,6 +97,11 @@ export default function Contratos() {
           <Button variant="outline" asChild className="w-full sm:w-auto">
             <Link to="/contratos/modelos">
               <ListTree className="mr-2 h-4 w-4" /> Modelos
+            </Link>
+          </Button>
+          <Button variant="outline" asChild className="w-full sm:w-auto">
+            <Link to="/contratos/blocos">
+              <Layers className="mr-2 h-4 w-4" /> Blocos
             </Link>
           </Button>
           <Button asChild className="w-full sm:w-auto">

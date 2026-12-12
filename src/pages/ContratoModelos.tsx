@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Edit, FileText, Loader2, PlusCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, Edit, FileText, Loader2, Printer, PlusCircle, Trash2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -9,7 +9,14 @@ import { Button } from '@/components/ui/button';
 import FormModeloContrato from '../components/contratos/FormModeloContrato';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { listarModelosContrato, excluirModeloContrato } from '../servicos/contratos';
+import { obterEmpresa } from '../servicos/empresas';
+import { abrirJanelaVisualizarImprimir } from '../utils/janelaVisualizarImprimir';
 import { showError, showSuccess } from '../utils/toast';
+
+const formatarCnpj = (valor: string) => {
+  const digitos = (valor ?? '').replace(/\D/g, '');
+  return digitos.length === 14 ? digitos.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : valor ?? '';
+};
 
 export default function ContratoModelos() {
   const { empresaId } = useEmpresaAtiva();
@@ -41,6 +48,35 @@ export default function ContratoModelos() {
     } finally {
       setExcluindo(null);
     }
+  }
+
+  async function imprimirModelo(modelo: any) {
+    const conteudo = modelo.tipoConteudo === 'html' ? modelo.conteudoTemplate : `<pre style="white-space:pre-wrap;font-family:inherit">${modelo.conteudoTemplate}</pre>`;
+
+    let cabecalhoHtml: string | null = null;
+    if (modelo.cabecalhoModo === 'texto_livre') {
+      cabecalhoHtml = modelo.cabecalhoTextoLivre ?? null;
+    } else {
+      try {
+        const empresa = await obterEmpresa(empresaId!);
+        const base = `<strong>${empresa.razaoSocial}</strong><br/>CNPJ ${formatarCnpj(empresa.cnpj)}`;
+        cabecalhoHtml = modelo.cabecalhoTitulo ? `${base}<br/>${modelo.cabecalhoTitulo}` : base;
+      } catch {
+        cabecalhoHtml = modelo.cabecalhoTitulo ?? null;
+      }
+    }
+
+    const rodapeHtml =
+      modelo.rodapeModo === 'texto_livre'
+        ? modelo.rodapeTextoLivre ?? null
+        : [modelo.rodapeEndereco, modelo.rodapeTelefone].filter(Boolean).join(' · ') || null;
+
+    abrirJanelaVisualizarImprimir(conteudo, () => showError('Popup bloqueado! Permita popups para visualizar.'), {
+      comBorda: true,
+      marcaDaguaUrl: modelo.marcaDaguaUrl,
+      cabecalhoHtml,
+      rodapeHtml,
+    });
   }
 
   if (!empresaId) return null;
@@ -78,7 +114,7 @@ export default function ContratoModelos() {
                 <TableRow>
                   <TableHead>Título</TableHead>
                   <TableHead className="w-[100px]">Formato</TableHead>
-                  <TableHead className="w-[110px] text-right">Ações</TableHead>
+                  <TableHead className="w-[140px] text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -95,6 +131,9 @@ export default function ContratoModelos() {
                       <TableCell className="text-sm uppercase text-muted-foreground">{m.tipoConteudo}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
+                          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => imprimirModelo(m)} title="Visualizar e imprimir">
+                            <Printer className="h-3.5 w-3.5" />
+                          </Button>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -121,7 +160,7 @@ export default function ContratoModelos() {
       </Card>
 
       <Dialog open={dialogAberto} onOpenChange={setDialogAberto}>
-        <DialogContent className="max-w-md md:max-w-[85%]">
+        <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto md:max-w-[85%]">
           <DialogHeader>
             <DialogTitle>{modeloParaEditar ? 'Editar modelo' : 'Novo modelo de contrato'}</DialogTitle>
           </DialogHeader>

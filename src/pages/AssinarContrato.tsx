@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import DOMPurify from 'dompurify';
 import { CheckCircle2, FileSignature, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -84,7 +85,10 @@ export default function AssinarContrato() {
                 <p>Cliente: {contrato.clienteNome}</p>
                 {contrato.valorTotal != null && <p>Valor: {fmt(contrato.valorTotal)}</p>}
               </div>
-              <div className="whitespace-pre-wrap rounded-md border p-4 text-sm">{contrato.conteudoRenderizado}</div>
+              <div
+                className="whitespace-pre-wrap rounded-md border p-4 text-sm"
+                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(contrato.conteudoRenderizado) }}
+              />
 
               <div className="space-y-1.5">
                 <Label>Seu nome completo *</Label>

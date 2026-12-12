@@ -8,7 +8,20 @@ export const criarModeloContrato = (empresaId, dados) => api.post(`${base(empres
 export const atualizarModeloContrato = (empresaId, id, dados) => api.patch(`${base(empresaId)}/modelos/${id}`, dados);
 export const excluirModeloContrato = (empresaId, id) => api.delete(`${base(empresaId)}/modelos/${id}`);
 
+export const atualizarMarcaDaguaModelo = (empresaId, id, arquivo) => {
+  const formData = new FormData();
+  formData.append('arquivo', arquivo);
+  return api.postFormData(`${base(empresaId)}/modelos/${id}/marca-dagua`, formData);
+};
+
 export const obterCatalogoTags = (empresaId) => api.get(`${base(empresaId)}/tags`);
+
+// Cláusulas reutilizáveis pra composição do modelo (inseridas no editor, igual tag) --
+// mesmo padrão de servicos/documentosSocietarios.js (listarBlocosSocietarios etc).
+export const listarBlocosContrato = (empresaId) => api.get(`${base(empresaId)}/blocos`);
+export const criarBlocoContrato = (empresaId, dados) => api.post(`${base(empresaId)}/blocos`, dados);
+export const atualizarBlocoContrato = (empresaId, id, dados) => api.patch(`${base(empresaId)}/blocos/${id}`, dados);
+export const excluirBlocoContrato = (empresaId, id) => api.delete(`${base(empresaId)}/blocos/${id}`);
 
 export const obterConfiguracaoContratos = (empresaId) => api.get(`${base(empresaId)}/configuracao`);
 export const salvarConfiguracaoContratos = (empresaId, dados) => api.put(`${base(empresaId)}/configuracao`, dados);
