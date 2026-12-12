@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { REGIMES_TRIBUTARIOS } from '../../constantes/regimesTributarios';
 import { criarEmpresa } from '../../servicos/empresas';
+import { avisarCarteiraAtualizada } from '../../hooks/useEmpresaAtiva';
 import { listarModelosPlanoContas } from '../../servicos/planoContas';
 import { listarPlanos, listarPlanosRevendaCreditos } from '../../servicos/assinatura';
 import { obterStatusPagbankConta } from '../../servicos/pagbankLicencas';
@@ -24,7 +25,7 @@ const formatarMoeda = (valor) => new Intl.NumberFormat('pt-BR', { style: 'curren
  * usuário fecha a tela de resultado (nunca antes) -- ele continua vendo o PIX/mensagem
  * de sucesso enquanto a lista por trás já pode ter recarregado.
  */
-export default function ModalCadastrarEmpresa({ contadores, ehSuperAdmin, meuContadorId, aoFechar, aoCriar }) {
+export default function ModalCadastrarEmpresa({ contadores = [], ehSuperAdmin, meuContadorId, dadosIniciais, aoFechar, aoCriar }) {
   const [etapa, setEtapa] = useState('dados'); // 'dados' | 'plano'
   const [dadosEmpresa, setDadosEmpresa] = useState(null);
   const [enviando, setEnviando] = useState(false);
@@ -48,9 +49,9 @@ export default function ModalCadastrarEmpresa({ contadores, ehSuperAdmin, meuCon
   } = useForm({
     defaultValues: {
       contadorId: meuContadorId ?? contadores?.[0]?.id ?? '',
-      razaoSocial: '',
-      nomeFantasia: '',
-      cnpj: '',
+      razaoSocial: dadosIniciais?.razaoSocial ?? '',
+      nomeFantasia: dadosIniciais?.nomeFantasia ?? '',
+      cnpj: dadosIniciais?.cnpj ?? '',
       regimeTributario: '',
       modoAcessoSerpro: 'procuracao',
       planoContasModelo: '',
@@ -92,6 +93,7 @@ export default function ModalCadastrarEmpresa({ contadores, ehSuperAdmin, meuCon
         planoContasModelo: dadosEmpresa.planoContasModelo || null,
         ...payload,
       });
+      avisarCarteiraAtualizada();
       setResultadoFinal({
         empresa: resultado.empresa,
         pagamento: resultado.pagamento,
@@ -238,6 +240,8 @@ export default function ModalCadastrarEmpresa({ contadores, ehSuperAdmin, meuCon
             ehSuperAdmin={ehSuperAdmin}
             erro={erro}
             enviando={enviando}
+            clienteNomeInicial={dadosIniciais?.clienteNome ?? ''}
+            clienteEmailInicial={dadosIniciais?.clienteEmail ?? ''}
             onVoltar={() => setEtapa('dados')}
             onSubmeter={aoSubmeterPlano}
           />
@@ -247,15 +251,15 @@ export default function ModalCadastrarEmpresa({ contadores, ehSuperAdmin, meuCon
   );
 }
 
-function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, onVoltar, onSubmeter }) {
+function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInicial, clienteEmailInicial, onVoltar, onSubmeter }) {
   const [planos, setPlanos] = useState(null);
   const [planosRevenda, setPlanosRevenda] = useState([]);
   const [statusPagbank, setStatusPagbank] = useState(null);
   const [planoId, setPlanoId] = useState('');
   // Contador nunca pode ativar empresa de cliente sem cobrar -- "gratis" é exclusivo do admin.
   const [cobranca, setCobranca] = useState(ehSuperAdmin ? 'gratis' : 'contador_paga_agora'); // 'gratis' | 'contador_paga_agora' | 'cliente_paga_depois'
-  const [clienteNome, setClienteNome] = useState('');
-  const [clienteEmail, setClienteEmail] = useState('');
+  const [clienteNome, setClienteNome] = useState(clienteNomeInicial ?? '');
+  const [clienteEmail, setClienteEmail] = useState(clienteEmailInicial ?? '');
   const [erroLocal, setErroLocal] = useState(null);
 
   useEffect(() => {

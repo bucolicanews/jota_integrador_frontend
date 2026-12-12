@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Loader2, PlusCircle, Users, Edit, Power, PowerOff } from 'lucide-react';
+import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { Loader2, PlusCircle, Users, Edit, Power, PowerOff, Building2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -7,17 +9,30 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import FormCliente from '../components/clientes/FormCliente';
+import ModalCadastrarEmpresa from '../components/empresas/ModalCadastrarEmpresa';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { listarClientes, desativarCliente, reativarCliente } from '../servicos/clientes';
 import { showError, showSuccess } from '../utils/toast';
 
+// Cliente (tomador de NFS-e, sem login) e Empresa (tenant completo, com login/plano/SERPRO)
+// são cadastros propositalmente separados -- um cliente pode ser pessoa física sem CNPJ,
+// e a carteira do contador não deveria listar centenas de tomadores que nunca vão logar.
+// "Promover a empresa" é a ponte: copia os dados do cliente pro cadastro de empresa, sem
+// digitar de novo, só quando o documento já é um CNPJ válido (empresa exige CNPJ).
+function ehCnpj(documento: string | null) {
+  return (documento ?? '').replace(/\D/g, '').length === 14;
+}
+
 export default function Clientes() {
-  const { empresaId } = useEmpresaAtiva();
+  const navegar = useNavigate();
+  const { usuario } = useSelector((state: any) => state.autenticacao);
+  const { empresaId, ehContador } = useEmpresaAtiva();
   const [clientes, setClientes] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [apenasAtivos, setApenasAtivos] = useState(true);
   const [dialogAberto, setDialogAberto] = useState(false);
   const [clienteParaEditar, setClienteParaEditar] = useState<any | null>(null);
+  const [clienteParaPromover, setClienteParaPromover] = useState<any | null>(null);
   const [processando, setProcessando] = useState<string | null>(null);
 
   function carregar() {
@@ -110,6 +125,17 @@ export default function Clientes() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
+                            {ehContador && ehCnpj(c.documento) && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 w-8 p-0"
+                                title="Promover a empresa (vira tenant com login próprio)"
+                                onClick={() => setClienteParaPromover(c)}
+                              >
+                                <Building2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="ghost"
@@ -137,7 +163,7 @@ export default function Clientes() {
       </Card>
 
       <Dialog open={dialogAberto} onOpenChange={setDialogAberto}>
-        <DialogContent className="max-w-md md:max-w-[70%]">
+        <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto md:max-w-[70%]">
           <DialogHeader>
             <DialogTitle>{clienteParaEditar ? 'Editar cliente' : 'Novo cliente'}</DialogTitle>
           </DialogHeader>
@@ -151,6 +177,24 @@ export default function Clientes() {
           />
         </DialogContent>
       </Dialog>
+
+      {clienteParaPromover && (
+        <ModalCadastrarEmpresa
+          ehSuperAdmin={false}
+          meuContadorId={usuario?.contadorId}
+          dadosIniciais={{
+            razaoSocial: clienteParaPromover.razaoSocial || clienteParaPromover.nome,
+            cnpj: clienteParaPromover.documento,
+            clienteNome: clienteParaPromover.nome,
+            clienteEmail: clienteParaPromover.email,
+          }}
+          aoFechar={() => setClienteParaPromover(null)}
+          aoCriar={(empresaCriada: any) => {
+            setClienteParaPromover(null);
+            navegar(`/contabil/empresas/${empresaCriada.id}`);
+          }}
+        />
+      )}
     </LayoutPrincipal>
   );
 }

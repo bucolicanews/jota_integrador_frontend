@@ -9,6 +9,12 @@ import CardComprarCreditosAvulsos from '../../components/empresas/CardComprarCre
 import CardAcessoEmpresa from '../../components/empresas/CardAcessoEmpresa';
 import CardGerenciarPlanoAssinatura from '../../components/empresas/CardGerenciarPlanoAssinatura';
 import SecaoLancamentosDas from '../../components/empresas/SecaoLancamentosDas';
+import SecaoLancamentosNotasFiscais from '../../components/empresas/SecaoLancamentosNotasFiscais';
+import SecaoConfiguracaoLancamentoCfop from '../../components/empresas/SecaoConfiguracaoLancamentoCfop';
+import SecaoLancamentosNfseEmitidas from '../../components/empresas/SecaoLancamentosNfseEmitidas';
+import SecaoLancamentosFolha from '../../components/empresas/SecaoLancamentosFolha';
+import SecaoLancamentosEsocial from '../../components/empresas/SecaoLancamentosEsocial';
+import SecaoCredenciaisExternas from '../../components/empresas/SecaoCredenciaisExternas';
 import { REGIMES_TRIBUTARIOS } from '../../constantes/regimesTributarios';
 import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
 import {
@@ -48,9 +54,12 @@ const ABAS = [
   { id: 'plano', rotulo: 'Plano de Crédito SERPRO' },
   { id: 'acesso-serpro', rotulo: 'Modo de acesso ao SERPRO' },
   { id: 'acesso-sistema', rotulo: 'Acesso ao sistema' },
+  { id: 'credenciais', rotulo: 'Credenciais' },
   { id: 'creditos', rotulo: 'Comprar créditos' },
-  // Só aparece pra empresa MEI/Simples Nacional -- filtrado no render (ver `abasVisiveis`).
-  { id: 'lancamentos-das', rotulo: 'Lançamentos do DAS' },
+  // Resumo de TODAS as configs de lançamento automático (DAS, notas, NFS-e, folha,
+  // eSocial) -- cada bloco linka pra tela do próprio módulo pra quem quiser o contexto
+  // completo (pendências, histórico), aqui é só o "o que já tá configurado".
+  { id: 'lancamentos', rotulo: 'Lançamentos' },
 ];
 
 const REGIMES_COM_DAS = ['mei', 'simples_nacional'];
@@ -130,6 +139,26 @@ function ModalModulosEmpresa({ empresa, aoFechar, aoSalvar }) {
   );
 }
 
+/** Card de 1 módulo dentro da aba "Lançamentos" -- título + link pra tela do próprio
+ * módulo (contexto completo: pendências, histórico) + o form de config embutido. */
+function BlocoLancamento({ titulo, rota, aoAbrirModulo, children }) {
+  return (
+    <div className="rounded-lg bg-white p-6 shadow">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-gray-900">{titulo}</h2>
+        <button
+          type="button"
+          onClick={() => aoAbrirModulo(rota)}
+          className="text-xs font-medium text-blue-700 hover:underline"
+        >
+          Abrir em {titulo} →
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export default function ContabilEmpresaDetalhe() {
   const { id } = useParams();
   const navegar = useNavigate();
@@ -176,6 +205,13 @@ export default function ContabilEmpresaDetalhe() {
   function aoAbrirPlanoContas() {
     if (empresa) selecionarEmpresa(empresa);
     navegar('/plano-contas');
+  }
+
+  // Mesmo truque de aoAbrirPlanoContas -- os módulos (DAS, notas, NFS-e, folha, eSocial)
+  // são rotas globais que leem a empresa de useEmpresaAtiva, não de :id na URL.
+  function aoAbrirModulo(rota) {
+    if (empresa) selecionarEmpresa(empresa);
+    navegar(rota);
   }
 
   async function carregar() {
@@ -395,7 +431,7 @@ export default function ContabilEmpresaDetalhe() {
 
         <div className="mb-4 -mx-4 overflow-x-auto border-b border-gray-200 px-4 sm:mx-0 sm:px-0">
           <div className="flex min-w-max gap-1">
-            {ABAS.filter((aba) => aba.id !== 'lancamentos-das' || REGIMES_COM_DAS.includes(empresa.regimeTributario)).map((aba) => (
+            {ABAS.map((aba) => (
               <button
                 key={aba.id}
                 type="button"
@@ -617,15 +653,40 @@ export default function ContabilEmpresaDetalhe() {
           </div>
         )}
 
+        {abaAtiva === 'credenciais' && (
+          <div className="rounded-lg bg-white p-6 shadow">
+            <SecaoCredenciaisExternas empresaId={id} />
+          </div>
+        )}
+
         {abaAtiva === 'creditos' && (
           <div className="rounded-lg bg-white p-6 shadow">
             <CardComprarCreditosAvulsos empresaId={id} />
           </div>
         )}
 
-        {abaAtiva === 'lancamentos-das' && (
-          <div className="rounded-lg bg-white p-6 shadow">
-            <SecaoLancamentosDas empresaId={id} />
+        {abaAtiva === 'lancamentos' && (
+          <div className="space-y-4">
+            {REGIMES_COM_DAS.includes(empresa.regimeTributario) && (
+              <BlocoLancamento titulo="DAS" rota="/das" aoAbrirModulo={aoAbrirModulo}>
+                <SecaoLancamentosDas empresaId={id} />
+              </BlocoLancamento>
+            )}
+            <BlocoLancamento titulo="Notas fiscais (compra/venda)" rota="/notas-fiscais" aoAbrirModulo={aoAbrirModulo}>
+              <SecaoLancamentosNotasFiscais empresaId={id} />
+              <div className="mt-4 border-t border-gray-100 pt-4">
+                <SecaoConfiguracaoLancamentoCfop empresaId={id} />
+              </div>
+            </BlocoLancamento>
+            <BlocoLancamento titulo="NFS-e emitidas" rota="/nfse-emitidas" aoAbrirModulo={aoAbrirModulo}>
+              <SecaoLancamentosNfseEmitidas empresaId={id} />
+            </BlocoLancamento>
+            <BlocoLancamento titulo="Folha de pagamento" rota="/folha-pagamento" aoAbrirModulo={aoAbrirModulo}>
+              <SecaoLancamentosFolha empresaId={id} />
+            </BlocoLancamento>
+            <BlocoLancamento titulo="eSocial" rota="/esocial" aoAbrirModulo={aoAbrirModulo}>
+              <SecaoLancamentosEsocial empresaId={id} />
+            </BlocoLancamento>
           </div>
         )}
       </div>

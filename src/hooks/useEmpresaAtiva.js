@@ -8,6 +8,13 @@ import { definirEmpresaAtiva, limparEmpresaAtiva } from '../store/empresaAtivaSl
 const PAPEIS_PLATAFORMA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'];
 const PAPEIS_CONTADOR = ['CONTADOR_DONO', 'OPERADOR_CONTADOR'];
 
+// Cada chamada de useEmpresaAtiva() tem seu próprio estado de carteira (useState local,
+// sem store compartilhada) -- quando uma empresa nova é criada numa tela (ex: ContabilEmpresas),
+// a instância do hook rodando no Header nunca sabe disso e continua com a lista velha até um
+// reload inteiro da página. Esse evento global avisa todas as instâncias pra recarregar.
+export const EVENTO_CARTEIRA_ATUALIZADA = 'jota:carteira-atualizada';
+export const avisarCarteiraAtualizada = () => window.dispatchEvent(new Event(EVENTO_CARTEIRA_ATUALIZADA));
+
 /**
  * Resolve "de qual empresa são os dados" nas telas contábeis portadas do jotaCaixa
  * (rotas globais tipo /lancamentos, sem :empresaId na URL).
@@ -51,10 +58,17 @@ export function useEmpresaAtiva() {
   // na mesma lista, pra ele poder selecionar "a si mesmo" no mesmo seletor do Header.
   useEffect(() => {
     if (!ehContador) return;
-    setCarregandoCarteira(true);
-    Promise.all([listarEmpresas().catch(() => []), obterEmpresaInterna().catch(() => null)])
-      .then(([lista, propria]) => setCarteira(propria ? [{ ...propria, ehPropria: true }, ...lista] : lista))
-      .finally(() => setCarregandoCarteira(false));
+
+    function carregarCarteira() {
+      setCarregandoCarteira(true);
+      Promise.all([listarEmpresas().catch(() => []), obterEmpresaInterna().catch(() => null)])
+        .then(([lista, propria]) => setCarteira(propria ? [{ ...propria, ehPropria: true }, ...lista] : lista))
+        .finally(() => setCarregandoCarteira(false));
+    }
+
+    carregarCarteira();
+    window.addEventListener(EVENTO_CARTEIRA_ATUALIZADA, carregarCarteira);
+    return () => window.removeEventListener(EVENTO_CARTEIRA_ATUALIZADA, carregarCarteira);
   }, [ehContador]);
 
   // Plataforma não escolhe nada -- sempre revalida o workspace fixo contra o backend a

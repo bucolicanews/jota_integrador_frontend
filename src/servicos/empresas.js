@@ -27,3 +27,9 @@ export const desbloquearEmpresa = (id) => api.post(`/empresas/${id}/desbloquear`
 // do admin) -- recebe a parte "seller" de um link de pagamento com split.
 export const atualizarPagbankContaEmpresa = (id, dados) => api.patch(`/empresas/${id}/pagbank-conta`, dados);
 export const obterStatusPagbankEmpresa = (id) => api.get(`/empresas/${id}/pagbank-conta/status`);
+
+// Senhas de portais externos (prefeitura/SERPRO/Simples/Sisgat) -- cifradas em repouso no
+// backend (CofreCriptografiaService), decifradas só nesta leitura pontual. Nunca cachear
+// esse resultado fora do componente que exibe o formulário.
+export const obterCredenciaisEmpresa = (id) => api.get(`/empresas/${id}/credenciais`);
+export const atualizarCredenciaisEmpresa = (id, dados) => api.patch(`/empresas/${id}/credenciais`, dados);
