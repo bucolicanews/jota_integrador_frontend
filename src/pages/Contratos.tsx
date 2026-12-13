@@ -115,7 +115,7 @@ export default function Contratos() {
         <h1 className="flex items-center text-2xl font-bold md:text-3xl">
           <FileSignature className="mr-2 h-6 w-6" /> Contratos
         </h1>
-        <div className="flex w-full gap-2 sm:w-auto">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <Button variant="outline" asChild className="w-full sm:w-auto">
             <Link to="/contratos/configuracao">
               <Settings2 className="mr-2 h-4 w-4" /> Configuração

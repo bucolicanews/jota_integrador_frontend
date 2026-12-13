@@ -181,40 +181,82 @@ export default function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-20 flex h-16 items-center justify-between border-b px-4 md:px-8',
+        'sticky top-0 z-20 border-b',
         'bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60',
       )}
     >
-      <div className="flex items-center gap-4">
-        <Sheet open={sheetAberto} onOpenChange={setSheetAberto}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Abrir menu">
-              <Menu className="h-6 w-6" />
+      <div className="flex h-16 items-center justify-between gap-2 px-3 md:px-8">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+          <Sheet open={sheetAberto} onOpenChange={setSheetAberto}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="shrink-0" aria-label="Abrir menu">
+                <Menu className="h-6 w-6" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-64 p-0">
+              <MenuLateral onLinkClick={() => setSheetAberto(false)} />
+            </SheetContent>
+          </Sheet>
+          <Link to={ehContador || ehPlataforma ? '/contabil' : '/fiscal'} className="truncate text-base font-bold text-primary sm:text-xl">
+            {ehContador || ehPlataforma ? 'JOTA CONTÁBIL' : 'JOTA FISCAL'}
+          </Link>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          {mostrarIndicadorCreditos && <IndicadorCreditos empresaId={empresaId} />}
+
+          {rotaConfiguracoes && (
+            <Button variant="ghost" size="icon" asChild aria-label="Configurações">
+              <Link to={rotaConfiguracoes}>
+                <Settings className="h-5 w-5" />
+              </Link>
             </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-64 p-0">
-            <MenuLateral onLinkClick={() => setSheetAberto(false)} />
-          </SheetContent>
-        </Sheet>
-        <Link to={ehContador || ehPlataforma ? '/contabil' : '/fiscal'} className="text-xl font-bold text-primary">
-          {ehContador || ehPlataforma ? 'JOTA CONTÁBIL' : 'JOTA FISCAL'}
-        </Link>
+          )}
+
+          {usuario && <Sininho />}
+
+          {usuario && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="relative h-9 w-9 overflow-hidden rounded-full p-0">
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt="Foto de perfil" className="h-full w-full object-cover" />
+                  ) : (
+                    <User className="h-5 w-5" />
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-56" align="end" forceMount>
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="truncate text-sm font-medium leading-none">{usuario.email}</p>
+                    <p className="truncate text-xs leading-none text-primary">{rotuloIdentidade}</p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/perfil">
+                    <UserCog className="mr-2 h-4 w-4" />
+                    Meu Perfil
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={sair} className="text-red-500 focus:text-red-600">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sair
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        {mostrarIndicadorCreditos && <IndicadorCreditos empresaId={empresaId} />}
-
-        {rotaConfiguracoes && (
-          <Button variant="ghost" size="icon" asChild aria-label="Configurações">
-            <Link to={rotaConfiguracoes}>
-              <Settings className="h-5 w-5" />
-            </Link>
-          </Button>
-        )}
-
-        {ehContador && (
+      {/* Select de empresa em linha própria, largura total -- antes disputava espaço com
+          os ícones na mesma linha e estourava a tela no mobile (bug real, contador logado). */}
+      {ehContador && (
+        <div className="border-t px-5 py-2">
           <select
-            className="max-w-[220px] rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+            className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
             value={empresaAtiva?.id ?? ''}
             disabled={carregandoCarteira}
             onChange={(evento) => {
@@ -231,44 +273,8 @@ export default function Header() {
               </option>
             ))}
           </select>
-        )}
-
-        {usuario && <Sininho />}
-
-        {usuario && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-9 w-9 overflow-hidden rounded-full p-0">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="Foto de perfil" className="h-full w-full object-cover" />
-                ) : (
-                  <User className="h-5 w-5" />
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56" align="end" forceMount>
-              <DropdownMenuLabel className="font-normal">
-                <div className="flex flex-col space-y-1">
-                  <p className="truncate text-sm font-medium leading-none">{usuario.email}</p>
-                  <p className="truncate text-xs leading-none text-primary">{rotuloIdentidade}</p>
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link to="/perfil">
-                  <UserCog className="mr-2 h-4 w-4" />
-                  Meu Perfil
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={sair} className="text-red-500 focus:text-red-600">
-                <LogOut className="mr-2 h-4 w-4" />
-                Sair
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
+        </div>
+      )}
     </header>
   );
 }
