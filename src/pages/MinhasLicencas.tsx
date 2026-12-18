@@ -138,11 +138,16 @@ function CardPlanosRevendaCreditos({
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<DadosFormPlanoRevendaCredito>({ defaultValues: { planoId: '', valorVenda: 0 } });
 
   const planoId = watch('planoId');
   const planoSelecionado = planosCreditos.find((p) => p.id === planoId);
+
+  useEffect(() => {
+    if (planoSelecionado?.gratuito) setValue('valorVenda', 0);
+  }, [planoSelecionado, setValue]);
 
   function abrirNovo() {
     setPlanoEmEdicao(null);
@@ -278,16 +283,22 @@ function CardPlanosRevendaCreditos({
             </div>
             <div className="space-y-1.5">
               <Label>Meu preço de venda (R$) *</Label>
-              <Input
-                type="number"
-                step="0.01"
-                min={planoSelecionado?.preco ?? 0.01}
-                {...register('valorVenda', { required: true, valueAsNumber: true, min: planoSelecionado?.preco ?? 0.01 })}
-              />
-              {planoSelecionado && (
-                <p className="text-xs text-muted-foreground">Não pode ser menor que {formatarMoeda(planoSelecionado.preco)}.</p>
+              {planoSelecionado?.gratuito ? (
+                <p className="text-sm text-muted-foreground">Plano grátis definido pelo admin -- você não pode cobrar nenhum valor por ele.</p>
+              ) : (
+                <>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min={planoSelecionado?.preco ?? 0.01}
+                    {...register('valorVenda', { required: true, valueAsNumber: true, min: planoSelecionado?.preco ?? 0.01 })}
+                  />
+                  {planoSelecionado && (
+                    <p className="text-xs text-muted-foreground">Não pode ser menor que {formatarMoeda(planoSelecionado.preco)}.</p>
+                  )}
+                  {errors.valorVenda && <p className="text-xs text-destructive">Valor abaixo do repasse da plataforma</p>}
+                </>
               )}
-              {errors.valorVenda && <p className="text-xs text-destructive">Valor abaixo do repasse da plataforma</p>}
             </div>
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
