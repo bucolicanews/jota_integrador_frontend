@@ -61,14 +61,16 @@ function CardPlano({ plano, planoRevenda, podeGerenciar, ehSuperAdmin, onAtivarM
               Ativar sem cobrar
             </button>
           )}
-          <button
-            onClick={() => setModoCheckout('proprio')}
-            disabled={processando}
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            Eu pago agora
-          </button>
-          {planoRevenda ? (
+          {!plano.gratuito && (
+            <button
+              onClick={() => setModoCheckout('proprio')}
+              disabled={processando}
+              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              Eu pago agora
+            </button>
+          )}
+          {!plano.gratuito && (planoRevenda ? (
             <button
               onClick={() => setModoCheckout('cliente')}
               disabled={processando}
@@ -78,7 +80,7 @@ function CardPlano({ plano, planoRevenda, podeGerenciar, ehSuperAdmin, onAtivarM
             </button>
           ) : (
             <p className="text-xs text-gray-400">Cadastre seu preço de venda (Minhas Licenças) pra cobrar do cliente.</p>
-          )}
+          ))}
         </div>
       )}
       {expirado && <p className="mt-4 text-xs text-red-600">Plano expirado.</p>}
