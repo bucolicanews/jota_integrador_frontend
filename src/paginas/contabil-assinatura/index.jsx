@@ -10,9 +10,12 @@ import {
   bloquearAssinatura,
   cancelarAssinatura,
   iniciarPagamentoAssinatura,
+  listarPagamentosAssinatura,
   listarPlanos,
   listarPlanosRevendaCreditos,
   obterAssinatura,
+  revogarPagamentoAssinatura,
+  verificarPagamentoAssinatura,
 } from '../../servicos/assinatura';
 
 const STATUS_ASSINATURA = {
@@ -22,8 +25,73 @@ const STATUS_ASSINATURA = {
   cancelada: { rotulo: 'Cancelada', cor: 'bg-gray-100 text-gray-600', icone: '⚪' },
 };
 
+const STATUS_PAGAMENTO = {
+  pendente: { rotulo: 'Pendente', cor: 'bg-amber-50 text-amber-700', icone: '🟡' },
+  pago: { rotulo: 'Pago', cor: 'bg-green-50 text-green-700', icone: '🟢' },
+  falhou: { rotulo: 'Falhou/Revogado', cor: 'bg-gray-100 text-gray-600', icone: '⚪' },
+};
+
 const formatarMoeda = (valor) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor ?? 0);
 const formatarData = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
+const formatarDataHora = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR') : '—');
+
+/**
+ * Lista de pagamentos da assinatura -- mesmo card/ações de CardGerenciarPlanoAssinatura
+ * (verificar na PagBank / revogar pendente), só que em aba própria aqui porque a tela cheia
+ * de /contabil/assinatura já tem um grid de planos grande demais pra empilhar tudo numa
+ * coisa só. Cada item é um card empilhado (não uma linha só) -- uma linha com
+ * status+método+valor+data+2 botões "ficaria espremida" no celular (mesmo bug já visto em
+ * outras telas, ver feedback_mobile_forms_pattern).
+ */
+function ListaPagamentos({ pagamentos, processandoPagamentoId, onVerificar, onRevogar }) {
+  if (pagamentos.length === 0) {
+    return <p className="rounded-lg bg-white p-6 text-sm text-gray-500 shadow">Nenhum pagamento registrado ainda.</p>;
+  }
+
+  return (
+    <ul className="space-y-2">
+      {pagamentos.map((pagamento) => {
+        const infoStatus = STATUS_PAGAMENTO[pagamento.status];
+        const processandoEste = processandoPagamentoId === pagamento.id;
+        return (
+          <li key={pagamento.id} className="rounded-lg bg-white p-4 shadow">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${infoStatus.cor}`}>
+                {infoStatus.icone} {infoStatus.rotulo}
+              </span>
+              <span className="min-w-0 break-words text-sm text-gray-700">
+                {pagamento.metodo === 'pix' ? 'PIX' : 'Cartão'} -- {formatarMoeda(pagamento.valorTotal)}
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-gray-500">{formatarDataHora(pagamento.criadoEm)}</span>
+              {pagamento.status === 'pendente' && (
+                <span className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onVerificar(pagamento.id)}
+                    disabled={processandoEste}
+                    className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    {processandoEste ? 'Verificando...' : 'Verificar na PagBank'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRevogar(pagamento.id)}
+                    disabled={processandoEste}
+                    className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Revogar
+                  </button>
+                </span>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function CardPlano({ plano, planoRevenda, podeGerenciar, ehSuperAdmin, onAtivarManual, onCobrar, processando, resultadoPagamento }) {
   const expirado = plano.dataValidade && plano.dataValidade < new Date().toISOString().slice(0, 10);
@@ -127,6 +195,9 @@ export default function ContabilAssinatura() {
   const [bloqueando, setBloqueando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [resultadosPix, setResultadosPix] = useState({}); // { [planoId]: { pixCode, pixQrUrl } }
+  const [aba, setAba] = useState('plano'); // 'plano' | 'pagamentos'
+  const [pagamentos, setPagamentos] = useState([]);
+  const [processandoPagamentoId, setProcessandoPagamentoId] = useState(null);
 
   async function carregar() {
     setCarregando(true);
@@ -145,14 +216,16 @@ export default function ContabilAssinatura() {
       }
       setEhEscritorioProprio(false);
 
-      const [dadosAssinatura, dadosPlanos, dadosPlanosRevenda] = await Promise.all([
+      const [dadosAssinatura, dadosPlanos, dadosPlanosRevenda, dadosPagamentos] = await Promise.all([
         obterAssinatura(empresa.contadorId, empresaId),
         listarPlanos(),
         listarPlanosRevendaCreditos(empresa.contadorId).catch(() => []),
+        listarPagamentosAssinatura(empresa.contadorId, empresaId).catch(() => []),
       ]);
       setAssinatura(dadosAssinatura);
       setPlanos(dadosPlanos);
       setPlanosRevenda(dadosPlanosRevenda);
+      setPagamentos(dadosPagamentos);
       setErro(null);
     } catch (erroRequisicao) {
       setErro(erroRequisicao.message);
@@ -219,6 +292,33 @@ export default function ContabilAssinatura() {
     }
   }
 
+  async function aoVerificarPagamento(pagamentoId) {
+    setProcessandoPagamentoId(pagamentoId);
+    setErro(null);
+    try {
+      await verificarPagamentoAssinatura(contadorId, empresaId, pagamentoId);
+      await carregar();
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
+    } finally {
+      setProcessandoPagamentoId(null);
+    }
+  }
+
+  async function aoRevogarPagamento(pagamentoId) {
+    if (!window.confirm('Revogar este pagamento pendente? Libera pra gerar um novo.')) return;
+    setProcessandoPagamentoId(pagamentoId);
+    setErro(null);
+    try {
+      await revogarPagamentoAssinatura(contadorId, empresaId, pagamentoId);
+      await carregar();
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
+    } finally {
+      setProcessandoPagamentoId(null);
+    }
+  }
+
   const planoAtual = assinatura ? planos.find((p) => p.id === assinatura.planoId) : null;
   const statusInfo = assinatura ? STATUS_ASSINATURA[assinatura.status] : null;
   const planoRevendaPorPlano = (planoId) => planosRevenda.find((pr) => pr.planoId === planoId && pr.ativo);
@@ -254,63 +354,97 @@ export default function ContabilAssinatura() {
           </p>
         ) : (
           <>
-            {assinatura && (
-              <div className="mb-8 rounded-lg bg-white p-6 shadow">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-gray-900">Plano atual</h2>
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${statusInfo.cor}`}>
-                    {statusInfo.icone} {statusInfo.rotulo}
-                  </span>
-                </div>
-                <p className="text-lg font-semibold text-gray-900">{planoAtual?.nome ?? 'Plano'}</p>
+            {/* flex-wrap -- duas abas curtas não quebram em nenhuma largura, mas segue o
+                padrão de qualquer row de botões do projeto (ver feedback_mobile_forms_pattern). */}
+            <div className="mb-6 flex flex-wrap gap-2 border-b border-gray-200">
+              <button
+                type="button"
+                onClick={() => setAba('plano')}
+                className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+                  aba === 'plano' ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Plano
+              </button>
+              <button
+                type="button"
+                onClick={() => setAba('pagamentos')}
+                className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+                  aba === 'pagamentos' ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Pagamentos{pagamentos.length > 0 ? ` (${pagamentos.length})` : ''}
+              </button>
+            </div>
 
-                {ehContador && assinatura.status !== 'cancelada' && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {assinatura.status === 'ativa' && (
-                      <button
-                        onClick={aoBloquear}
-                        disabled={bloqueando}
-                        className="rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-                      >
-                        {bloqueando ? 'Bloqueando...' : 'Bloquear acesso'}
-                      </button>
+            {aba === 'plano' ? (
+              <>
+                {assinatura && (
+                  <div className="mb-8 rounded-lg bg-white p-6 shadow">
+                    <div className="mb-4 flex items-center justify-between">
+                      <h2 className="text-sm font-semibold text-gray-900">Plano atual</h2>
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${statusInfo.cor}`}>
+                        {statusInfo.icone} {statusInfo.rotulo}
+                      </span>
+                    </div>
+                    <p className="text-lg font-semibold text-gray-900">{planoAtual?.nome ?? 'Plano'}</p>
+
+                    {ehContador && assinatura.status !== 'cancelada' && (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {assinatura.status === 'ativa' && (
+                          <button
+                            onClick={aoBloquear}
+                            disabled={bloqueando}
+                            className="rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            {bloqueando ? 'Bloqueando...' : 'Bloquear acesso'}
+                          </button>
+                        )}
+                        <button
+                          onClick={aoCancelar}
+                          disabled={cancelando}
+                          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        >
+                          {cancelando ? 'Cancelando...' : 'Cancelar assinatura'}
+                        </button>
+                      </div>
                     )}
-                    <button
-                      onClick={aoCancelar}
-                      disabled={cancelando}
-                      className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                    >
-                      {cancelando ? 'Cancelando...' : 'Cancelar assinatura'}
-                    </button>
                   </div>
                 )}
-              </div>
-            )}
 
-            <div>
-              <p className="mb-4 text-sm text-gray-600">
-                {assinatura ? 'Trocar ou renovar o plano:' : 'Nenhuma assinatura ainda -- escolha um plano pra ativar:'}
-              </p>
-              {planos.length === 0 ? (
-                <p className="text-sm text-gray-500">Nenhum plano disponível no momento.</p>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {planos.map((plano) => (
-                    <CardPlano
-                      key={plano.id}
-                      plano={plano}
-                      planoRevenda={planoRevendaPorPlano(plano.id)}
-                      podeGerenciar={ehContador}
-                      ehSuperAdmin={ehSuperAdmin}
-                      onAtivarManual={aoAtivarManual}
-                      onCobrar={aoCobrar}
-                      processando={processandoPlanoId === plano.id}
-                      resultadoPagamento={resultadosPix[plano.id]}
-                    />
-                  ))}
+                <div>
+                  <p className="mb-4 text-sm text-gray-600">
+                    {assinatura ? 'Trocar ou renovar o plano:' : 'Nenhuma assinatura ainda -- escolha um plano pra ativar:'}
+                  </p>
+                  {planos.length === 0 ? (
+                    <p className="text-sm text-gray-500">Nenhum plano disponível no momento.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      {planos.map((plano) => (
+                        <CardPlano
+                          key={plano.id}
+                          plano={plano}
+                          planoRevenda={planoRevendaPorPlano(plano.id)}
+                          podeGerenciar={ehContador}
+                          ehSuperAdmin={ehSuperAdmin}
+                          onAtivarManual={aoAtivarManual}
+                          onCobrar={aoCobrar}
+                          processando={processandoPlanoId === plano.id}
+                          resultadoPagamento={resultadosPix[plano.id]}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </>
+            ) : (
+              <ListaPagamentos
+                pagamentos={pagamentos}
+                processandoPagamentoId={processandoPagamentoId}
+                onVerificar={aoVerificarPagamento}
+                onRevogar={aoRevogarPagamento}
+              />
+            )}
           </>
         )}
       </div>

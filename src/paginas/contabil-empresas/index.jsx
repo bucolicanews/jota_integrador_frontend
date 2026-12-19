@@ -25,6 +25,82 @@ function BadgeStatus({ bloqueado }) {
 }
 
 
+/**
+ * Versão em card da linha da tabela -- mesmas ações, só que empilhadas (sm:hidden,
+ * a tabela some aqui, ver bloco `sm:block` dela mais abaixo). Tabela com 6 colunas +
+ * 4 botões por linha não cabe no celular: `overflow-hidden` no wrapper cortava a linha
+ * em vez de deixar rolar, e mesmo com scroll a UX de arrastar tabela é ruim -- cartão
+ * empilhado é o padrão do projeto pra isso (ver feedback_mobile_forms_pattern).
+ */
+function CardEmpresa({ empresa, onAbrir, onEditar, onEditarPlano, onAbrirPainel, onBloquear, onDesbloquear, processando }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onAbrir}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') onAbrir();
+      }}
+      className="cursor-pointer rounded-lg bg-white p-4 shadow active:bg-gray-50"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-medium text-gray-900">{empresa.razaoSocial}</p>
+          {empresa.nomeFantasia && <p className="truncate text-xs text-gray-500">{empresa.nomeFantasia}</p>}
+        </div>
+        <BadgeStatus bloqueado={empresa.bloqueado} />
+      </div>
+      <div className="mt-2 space-y-0.5 text-xs text-gray-600">
+        <p>{empresa.cnpj}</p>
+        <p>
+          {ROTULO_MODO_ACESSO[empresa.modoAcessoSerpro]} · {empresa.planoNome ?? 'Sem plano'}
+        </p>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          onClick={(e) => onEditar(e, empresa)}
+          className="rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Editar
+        </button>
+        {empresa.bloqueado ? (
+          <button
+            type="button"
+            onClick={(e) => onDesbloquear(e, empresa)}
+            disabled={processando}
+            className="rounded-md border border-green-300 px-2.5 py-1 text-xs font-medium text-green-700 hover:bg-green-50 disabled:opacity-50"
+          >
+            Desbloquear
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => onBloquear(e, empresa)}
+            className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+          >
+            Bloquear
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={(e) => onEditarPlano(e, empresa)}
+          className="rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Editar Plano
+        </button>
+        <button
+          type="button"
+          onClick={(e) => onAbrirPainel(e, empresa)}
+          className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+        >
+          Abrir Painel →
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ModalBloqueio({ empresa, aoFechar, aoConfirmar }) {
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -209,7 +285,27 @@ export default function ContabilEmpresas() {
             {empresas.length === 0 ? 'Nenhuma empresa cadastrada ainda.' : 'Nenhuma empresa encontrada para essa busca.'}
           </p>
         ) : (
-          <div className="overflow-hidden rounded-lg bg-white shadow">
+          <>
+            <div className="space-y-3 sm:hidden">
+              {empresasFiltradas.map((empresa) => (
+                <CardEmpresa
+                  key={empresa.id}
+                  empresa={empresa}
+                  processando={acaoEmAndamento === empresa.id}
+                  onAbrir={() => navegar(`/contabil/empresas/${empresa.id}`)}
+                  onEditar={aoClicarEditar}
+                  onEditarPlano={aoClicarEditarPlano}
+                  onAbrirPainel={aoAbrirPainel}
+                  onBloquear={(evento, empresa) => {
+                    evento.stopPropagation();
+                    setEmpresaParaBloquear(empresa);
+                  }}
+                  onDesbloquear={aoDesbloquear}
+                />
+              ))}
+            </div>
+
+          <div className="hidden overflow-x-auto rounded-lg bg-white shadow sm:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-gray-200 bg-gray-50 text-xs font-medium uppercase text-gray-500">
                 <tr>
@@ -294,6 +390,7 @@ export default function ContabilEmpresas() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
