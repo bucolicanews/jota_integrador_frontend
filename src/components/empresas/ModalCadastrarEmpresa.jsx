@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { REGIMES_TRIBUTARIOS } from '../../constantes/regimesTributarios';
 import { criarEmpresa } from '../../servicos/empresas';
@@ -298,6 +299,14 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
   function validar() {
     if (!planoId) return 'Escolha um plano.';
     if (!clienteNome || !clienteEmail) return 'Informe o nome e o e-mail do cliente.';
+    // Mesma regra que a tela já mostra em texto (linha "Cadastre sua conta PagBank...") --
+    // sem isso o backend rejeita só depois da empresa já ter sido criada (ver docstring de
+    // CadastrarEmpresaComPlanoUseCase: empresa fica "pela metade" se a cobrança falhar).
+    if (cobranca !== 'gratis' && !podeCobrar) {
+      return statusPagbank.temContaCadastrada
+        ? 'Cadastre um preço de revenda pra esse plano antes de cobrar.'
+        : 'Cadastre sua conta PagBank antes de poder cobrar com esse plano.';
+    }
     return null;
   }
 
@@ -406,10 +415,17 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
               </label>
             )}
             {!podeCobrar && planoId && !planoSelecionado?.gratuito && (
-              <p className="text-xs text-amber-600">
-                {!statusPagbank.temContaCadastrada
-                  ? 'Cadastre sua conta PagBank antes de poder cobrar com esse plano.'
-                  : 'Cadastre um preço de revenda pra esse plano antes de poder cobrar.'}
+              <p className="flex items-center gap-2 text-xs text-amber-600">
+                {!statusPagbank.temContaCadastrada ? (
+                  <>
+                    Cadastre sua conta PagBank antes de poder cobrar com esse plano.
+                    <Link to="/contabil/configuracoes-fiscais" className="shrink-0 rounded-md border border-amber-300 px-2 py-0.5 font-medium text-amber-700 hover:bg-amber-50">
+                      Cadastrar
+                    </Link>
+                  </>
+                ) : (
+                  'Cadastre um preço de revenda pra esse plano antes de poder cobrar.'
+                )}
               </p>
             )}
           </div>
