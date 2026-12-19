@@ -59,6 +59,8 @@ export const escolherMetodoPagamentoMinhaAssinatura = (empresaId, pagamentoId, {
     customerEmail,
     customerTelefoneE164,
   });
+export const verificarMeuPagamentoAssinatura = (empresaId, pagamentoId) =>
+  api.post(`/empresas/${empresaId}/assinatura/pagamentos/${pagamentoId}/verificar`);
 export const listarMeusPlanosRevendaCreditos = (empresaId) => api.get(`/empresas/${empresaId}/assinatura/planos-revenda`);
 export const iniciarMinhaAssinatura = (empresaId, { planoId, metodo, cardEncrypted, installments, customerEmail, customerTelefoneE164 }) =>
   api.post(`/empresas/${empresaId}/assinatura/iniciar-pagamento`, {

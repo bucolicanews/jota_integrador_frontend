@@ -5,6 +5,7 @@ import {
   listarMeusPlanosRevendaCreditos,
   obterMeuPagamentoPendente,
   obterMinhaAssinatura,
+  verificarMeuPagamentoAssinatura,
 } from '../../servicos/assinatura';
 import FormularioCheckoutPagbank from '../pagbank/FormularioCheckoutPagbank';
 
@@ -60,6 +61,18 @@ export default function CardMinhaAssinatura({ empresaId }) {
     } finally {
       setProcessandoMetodo(false);
     }
+  }
+
+  async function aoVerificarMeuPix(pagamentoId) {
+    const atualizado = await verificarMeuPagamentoAssinatura(empresaId, pagamentoId);
+    return atualizado.status === 'pago';
+  }
+
+  async function aoMeuPixConfirmado() {
+    setResultadoEscolhaMetodo(null);
+    setResultadoPix(null);
+    setPlanoSelecionado(null);
+    carregar();
   }
 
   async function aoAssinar(dados) {
@@ -131,10 +144,22 @@ export default function CardMinhaAssinatura({ empresaId }) {
         />
       )}
       {pagamentoPendente && !pagamentoPendente.pagbankOrderId && resultadoEscolhaMetodo && (
-        <FormularioCheckoutPagbank resultado={resultadoEscolhaMetodo} onConfirmar={() => {}} onCancelar={() => {}} />
+        <FormularioCheckoutPagbank
+          resultado={resultadoEscolhaMetodo}
+          onConfirmar={() => {}}
+          onCancelar={() => {}}
+          onVerificarPix={aoVerificarMeuPix}
+          onPixConfirmado={aoMeuPixConfirmado}
+        />
       )}
       {pagamentoPendente && pagamentoPendente.pagbankOrderId && (
-        <FormularioCheckoutPagbank resultado={pagamentoPendente} onConfirmar={() => {}} onCancelar={() => {}} />
+        <FormularioCheckoutPagbank
+          resultado={pagamentoPendente}
+          onConfirmar={() => {}}
+          onCancelar={() => {}}
+          onVerificarPix={aoVerificarMeuPix}
+          onPixConfirmado={aoMeuPixConfirmado}
+        />
       )}
 
       {!pagamentoPendente && (
@@ -180,6 +205,8 @@ export default function CardMinhaAssinatura({ empresaId }) {
           onConfirmar={aoAssinar}
           rotuloConfirmarPix="Gerar PIX"
           rotuloConfirmarCartao="Assinar com cartão"
+          onVerificarPix={aoVerificarMeuPix}
+          onPixConfirmado={aoMeuPixConfirmado}
         />
       )}
     </div>
