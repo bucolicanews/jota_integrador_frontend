@@ -52,7 +52,7 @@ function CardPlano({ plano, planoRevenda, podeGerenciar, ehSuperAdmin, onAtivarM
 
       {podeGerenciar && !expirado && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {ehSuperAdmin && (
+          {(ehSuperAdmin || plano.gratuito) && (
             <button
               onClick={() => onAtivarManual(plano, planoRevenda)}
               disabled={processando}

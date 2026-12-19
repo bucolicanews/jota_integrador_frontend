@@ -256,7 +256,9 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
   const [planosRevenda, setPlanosRevenda] = useState([]);
   const [statusPagbank, setStatusPagbank] = useState(null);
   const [planoId, setPlanoId] = useState('');
-  // Contador nunca pode ativar empresa de cliente sem cobrar -- "gratis" é exclusivo do admin.
+  // Plano gratuito (marcado pelo admin) qualquer contador pode ativar sem cobrar; plano
+  // pago só o admin -- regra real é revalidada no backend (validarAtivacaoSemCobranca),
+  // isso aqui só evita mostrar opção que o contador não vai conseguir usar.
   const [cobranca, setCobranca] = useState(ehSuperAdmin ? 'gratis' : 'contador_paga_agora'); // 'gratis' | 'contador_paga_agora' | 'cliente_paga_depois'
   const [clienteNome, setClienteNome] = useState(clienteNomeInicial ?? '');
   const [clienteEmail, setClienteEmail] = useState(clienteEmailInicial ?? '');
@@ -272,9 +274,24 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
       .catch((e) => setErroLocal(e.message));
   }, [contadorId]);
 
+  const planoSelecionado = planos ? planos.find((p) => p.id === planoId) ?? null : null;
+
+  // Plano grátis nunca precisa de preço de revenda nem fica preso ao estado anterior de
+  // cobrança -- troca pra 'gratis' assim que o contador escolhe um plano gratuito, e volta
+  // pro default pago se ele trocar de novo pra um plano pago.
+  useEffect(() => {
+    if (planoSelecionado?.gratuito) {
+      setCobranca('gratis');
+    } else if (cobranca === 'gratis' && !ehSuperAdmin) {
+      setCobranca('contador_paga_agora');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planoId]);
+
   if (erroLocal) return <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{erroLocal}</p>;
   if (!planos || !statusPagbank) return <p className="text-sm text-gray-500">Carregando planos...</p>;
 
+  const planosOrdenados = [...planos].sort((a, b) => (b.gratuito ? 1 : 0) - (a.gratuito ? 1 : 0));
   const revendaDoPlano = planoId ? planosRevenda.find((r) => r.planoId === planoId) : null;
   const podeCobrar = Boolean(revendaDoPlano && statusPagbank.temContaCadastrada && statusPagbank.splitHabilitado);
 
@@ -317,18 +334,29 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
       <div>
         <label className="mb-1 block text-sm font-medium text-gray-700">Plano *</label>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {planos.map((p) => {
+          {planosOrdenados.map((p) => {
             const revenda = planosRevenda.find((r) => r.planoId === p.id);
             return (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPlanoId(p.id)}
-                className={`rounded-md border p-2.5 text-left text-sm ${planoId === p.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:bg-gray-50'}`}
+                className={`rounded-md border p-2.5 text-left text-sm ${
+                  planoId === p.id ? 'border-blue-500 bg-blue-50' : p.gratuito ? 'border-green-300 hover:bg-green-50' : 'border-gray-200 hover:bg-gray-50'
+                }`}
               >
-                <p className="font-medium text-gray-900">{p.nome}</p>
+                <p className="flex items-center gap-1.5 font-medium text-gray-900">
+                  {p.nome}
+                  {p.gratuito && (
+                    <span className="rounded-full bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">Grátis</span>
+                  )}
+                </p>
                 <p className="text-xs text-gray-500">
-                  {revenda ? `${formatarMoeda(revenda.valorVenda)}/${p.periodicidade === 'mensal' ? 'mês' : 'ano'}` : 'Sem preço de revenda cadastrado'}
+                  {p.gratuito
+                    ? 'Sem cobrança'
+                    : revenda
+                      ? `${formatarMoeda(revenda.valorVenda)}/${p.periodicidade === 'mensal' ? 'mês' : 'ano'}`
+                      : 'Sem preço de revenda cadastrado'}
                 </p>
               </button>
             );
@@ -353,31 +381,39 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
 
       <div>
         <label className="mb-1 block text-sm font-medium text-gray-700">Cobrança</label>
-        <div className="space-y-1.5">
-          {ehSuperAdmin && (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="radio" checked={cobranca === 'gratis'} onChange={() => setCobranca('gratis')} />
-              Ativar sem cobrar
-            </label>
-          )}
-          {!ehSuperAdmin && (
-            <label className={`flex items-center gap-2 text-sm ${podeCobrar ? '' : 'text-gray-400'}`}>
-              <input type="radio" disabled={!podeCobrar} checked={cobranca === 'contador_paga_agora'} onChange={() => setCobranca('contador_paga_agora')} />
-              Eu pago agora
-            </label>
-          )}
-          <label className={`flex items-center gap-2 text-sm ${podeCobrar ? '' : 'text-gray-400'}`}>
-            <input type="radio" disabled={!podeCobrar} checked={cobranca === 'cliente_paga_depois'} onChange={() => setCobranca('cliente_paga_depois')} />
-            Mandar o cliente pagar depois
-          </label>
-          {!podeCobrar && planoId && (
-            <p className="text-xs text-amber-600">
-              {!statusPagbank.temContaCadastrada
-                ? 'Cadastre sua conta PagBank antes de poder cobrar com esse plano.'
-                : 'Cadastre um preço de revenda pra esse plano antes de poder cobrar.'}
-            </p>
-          )}
-        </div>
+        {!ehSuperAdmin && planoSelecionado?.gratuito ? (
+          <p className="rounded-md border border-green-200 bg-green-50 p-2.5 text-sm text-green-800">
+            Este plano é grátis -- sem cobrança, sem precisar de preço de revenda.
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            {(ehSuperAdmin || planoSelecionado?.gratuito) && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="radio" checked={cobranca === 'gratis'} onChange={() => setCobranca('gratis')} />
+                Ativar sem cobrar
+              </label>
+            )}
+            {!ehSuperAdmin && !planoSelecionado?.gratuito && (
+              <label className={`flex items-center gap-2 text-sm ${podeCobrar ? '' : 'text-gray-400'}`}>
+                <input type="radio" disabled={!podeCobrar} checked={cobranca === 'contador_paga_agora'} onChange={() => setCobranca('contador_paga_agora')} />
+                Eu pago agora
+              </label>
+            )}
+            {!planoSelecionado?.gratuito && (
+              <label className={`flex items-center gap-2 text-sm ${podeCobrar ? '' : 'text-gray-400'}`}>
+                <input type="radio" disabled={!podeCobrar} checked={cobranca === 'cliente_paga_depois'} onChange={() => setCobranca('cliente_paga_depois')} />
+                Mandar o cliente pagar depois
+              </label>
+            )}
+            {!podeCobrar && planoId && !planoSelecionado?.gratuito && (
+              <p className="text-xs text-amber-600">
+                {!statusPagbank.temContaCadastrada
+                  ? 'Cadastre sua conta PagBank antes de poder cobrar com esse plano.'
+                  : 'Cadastre um preço de revenda pra esse plano antes de poder cobrar.'}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {erroLocal && <p className="text-xs text-red-600">{erroLocal}</p>}
