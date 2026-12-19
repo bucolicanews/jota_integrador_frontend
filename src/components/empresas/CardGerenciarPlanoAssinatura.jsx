@@ -78,6 +78,10 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
 
   const [pagandoTroca, setPagandoTroca] = useState(false);
   const [resultadoTroca, setResultadoTroca] = useState(null);
+  // null | 'proprio' (contador paga, PIX ou cartão) | 'cliente' (gera PIX pro cliente
+  // pagar depois, preço de venda completo) -- mesmo desenho de ContabilAssinatura/
+  // ModalCadastrarEmpresa, faltava aqui na troca de plano de uma empresa já existente.
+  const [modoCheckoutTroca, setModoCheckoutTroca] = useState(null);
 
   const [pagamentos, setPagamentos] = useState([]);
   const [processandoPagamentoId, setProcessandoPagamentoId] = useState(null);
@@ -138,6 +142,7 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
   // sem cobrar" nesse caso (só plataforma pode), então vira cobrança PIX/cartão de verdade
   // (mesmo fluxo de ModalCadastrarEmpresa, aqui pra trocar o plano de uma empresa já existente).
   async function aoConfirmarTrocaPaga(dadosPagamento) {
+    const pagoPeloContador = modoCheckoutTroca === 'proprio';
     setPagandoTroca(true);
     setErro(null);
     try {
@@ -147,8 +152,9 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
         cardEncrypted: dadosPagamento.cardEncrypted,
         installments: dadosPagamento.installments,
         customerEmail: dadosPagamento.customerEmail,
+        pagoPeloContador,
       });
-      setResultadoTroca(resultado);
+      setResultadoTroca({ ...resultado, customerEmail: dadosPagamento.customerEmail, pagoPeloContador });
     } catch (erroRequisicao) {
       setErro(erroRequisicao.message);
     } finally {
@@ -234,6 +240,11 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
   const planoRevendaSelecionado = planoSelecionadoId ? planosRevenda.find((pr) => pr.planoId === planoSelecionadoId && pr.ativo) : null;
   const podeCobrarTroca = Boolean(planoRevendaSelecionado && statusPagbank?.temContaCadastrada && statusPagbank?.splitHabilitado);
   const pagamentoPendente = pagamentos.find((p) => p.status === 'pendente') ?? null;
+  const linkMailtoTroca = resultadoTroca?.pagoPeloContador === false && resultadoTroca?.pixCode
+    ? `mailto:${resultadoTroca.customerEmail}?subject=${encodeURIComponent(`Pagamento -- ${planoSelecionadoObj?.nome ?? 'plano'}`)}&body=${encodeURIComponent(
+        `Olá! Segue o código PIX pra ativar o plano "${planoSelecionadoObj?.nome ?? ''}":\n\n${resultadoTroca.pixCode}`,
+      )}`
+    : null;
 
   return (
     <div>
@@ -328,22 +339,57 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
             Já existe um pagamento pendente pra esta empresa -- revoga ele na lista de "Pagamentos" abaixo antes de gerar outro.
           </p>
         ) : podeCobrarTroca ? (
-          <FormularioCheckoutPagbank
-            enviando={pagandoTroca}
-            resultado={resultadoTroca}
-            onConfirmar={aoConfirmarTrocaPaga}
-            onCancelar={() => setPlanoSelecionadoId(assinatura?.planoId ?? '')}
-            rotuloConfirmarPix="Gerar PIX e trocar plano"
-            rotuloConfirmarCartao="Pagar e trocar plano"
-            onVerificarPix={async (pagamentoId) => {
-              const atualizado = await verificarPagamentoAssinatura(contadorId, empresaId, pagamentoId);
-              return atualizado.status === 'pago';
-            }}
-            onPixConfirmado={async () => {
-              setResultadoTroca(null);
-              await carregar();
-            }}
-          />
+          <>
+            {!modoCheckoutTroca && !resultadoTroca && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModoCheckoutTroca('proprio')}
+                  className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Eu pago agora
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModoCheckoutTroca('cliente')}
+                  className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                >
+                  Cliente paga depois
+                </button>
+              </div>
+            )}
+            {modoCheckoutTroca && (
+              <FormularioCheckoutPagbank
+                enviando={pagandoTroca}
+                resultado={resultadoTroca}
+                somentePix={modoCheckoutTroca === 'cliente'}
+                onConfirmar={aoConfirmarTrocaPaga}
+                onCancelar={() => {
+                  setModoCheckoutTroca(null);
+                  setPlanoSelecionadoId(assinatura?.planoId ?? '');
+                }}
+                rotuloConfirmarPix={modoCheckoutTroca === 'proprio' ? 'Gerar PIX e trocar plano' : 'Gerar PIX pro cliente'}
+                rotuloConfirmarCartao="Pagar e trocar plano"
+                onVerificarPix={async (pagamentoId) => {
+                  const atualizado = await verificarPagamentoAssinatura(contadorId, empresaId, pagamentoId);
+                  return atualizado.status === 'pago';
+                }}
+                onPixConfirmado={async () => {
+                  setResultadoTroca(null);
+                  setModoCheckoutTroca(null);
+                  await carregar();
+                }}
+              />
+            )}
+            {linkMailtoTroca && (
+              <a
+                href={linkMailtoTroca}
+                className="mt-2 inline-block rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                Enviar por e-mail pro cliente
+              </a>
+            )}
+          </>
         ) : (
           <p className="mt-2 flex items-center gap-2 text-xs text-amber-600">
             {!statusPagbank?.temContaCadastrada
