@@ -419,7 +419,7 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
                 {!statusPagbank.temContaCadastrada ? (
                   <>
                     Cadastre sua conta PagBank antes de poder cobrar com esse plano.
-                    <Link to="/contabil/configuracoes-fiscais" className="shrink-0 rounded-md border border-amber-300 px-2 py-0.5 font-medium text-amber-700 hover:bg-amber-50">
+                    <Link to="/minhas-licencas" className="shrink-0 rounded-md border border-amber-300 px-2 py-0.5 font-medium text-amber-700 hover:bg-amber-50">
                       Cadastrar
                     </Link>
                   </>
