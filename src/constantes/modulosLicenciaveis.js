@@ -8,9 +8,16 @@ export const MODULOS_DISPONIVEIS = [
   { valor: 'protocolos', rotulo: 'Protocolos' },
   { valor: 'bancos', rotulo: 'Bancos' },
   { valor: 'relatorios', rotulo: 'Relatórios' },
-  // Separado de "contabilidade" (núcleo, nunca entra aqui) -- cobre tudo que fala com
-  // o SERPRO em nome da empresa: DAS, Caixa Postal, CCMEI, Procuração/Certificado.
-  { valor: 'fiscal', rotulo: 'Fiscal' },
+  // "fiscal" continua sendo o pré-requisito real (certificado/procuração, backend) --
+  // marque sempre junto de pelo menos uma das granulares abaixo, senão o plano não libera
+  // nada (ver comentário em plano.ts). As granulares (2026-12-18) decidem qual item do
+  // MenuLateral.tsx aparece.
+  { valor: 'fiscal', rotulo: 'Fiscal - Certificado/Procuração (pré-requisito)' },
+  { valor: 'fiscal_basico', rotulo: 'Fiscal - Básico (CCMEI)' },
+  { valor: 'fiscal_pgmei', rotulo: 'Fiscal - PGMEI (DAS do MEI)' },
+  { valor: 'fiscal_pgdas', rotulo: 'Fiscal - PGDAS-D' },
+  { valor: 'fiscal_caixa_postal', rotulo: 'Fiscal - Caixa Postal' },
+  { valor: 'fiscal_completo', rotulo: 'Fiscal - Completo (DCTFWeb, DAS, Consultas, DEFIS, NFS-e)' },
   // Só gate pra EMPRESARIO_DONO/OPERADOR_EMPRESA (visão empresa) -- contador/admin usam o
   // mesmo item de menu pro PRÓPRIO time, nunca depende de módulo de empresa-cliente nenhuma.
   { valor: 'ponto_eletronico', rotulo: 'Ponto Eletrônico' },

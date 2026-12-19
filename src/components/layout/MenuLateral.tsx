@@ -90,14 +90,16 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Simples Nacional',
     regimes: ['simples_nacional'],
     itens: [
-      { nome: 'PGDAS-D', caminho: '/apuracao-tributaria', icone: Scale, recurso: 'notas_fiscais' },
-      { nome: 'DAS', caminho: '/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
+      // Módulo próprio (2026-12-18) -- plano "Simples básico" libera só isso + Caixa
+      // Postal, sem precisar do pacote completo (DAS/Consultas/DEFIS).
+      { nome: 'PGDAS-D', caminho: '/apuracao-tributaria', icone: Scale, modulo: 'fiscal_pgdas', recurso: 'notas_fiscais' },
+      { nome: 'DAS', caminho: '/das', icone: ReceiptText, modulo: 'fiscal_completo', recurso: 'das' },
       // CONSULTIMADECREC14/COMPARRECADACAO72/CONTACONSDOCARRPG73 -- os únicos 3 que
       // sobraram aqui não são exclusivos de MEI (os exclusivos foram pra "MEI").
-      { nome: 'Consultas Avançadas', caminho: '/das/consultas-avancadas', icone: FileSearch, modulo: 'fiscal', recurso: 'das' },
+      { nome: 'Consultas Avançadas', caminho: '/das/consultas-avancadas', icone: FileSearch, modulo: 'fiscal_completo', recurso: 'das' },
       // DEFIS (declaração sócio-econômica e fiscal) -- Simples Nacional ME/EPP, nunca MEI
       // (MEI usa DASN-SIMEI, em "MEI"). 2026-12-05.
-      { nome: 'Declaração Anual (DEFIS)', caminho: '/simples-nacional/defis', icone: FileSignature, modulo: 'fiscal', recurso: 'das' },
+      { nome: 'Declaração Anual (DEFIS)', caminho: '/simples-nacional/defis', icone: FileSignature, modulo: 'fiscal_completo', recurso: 'das' },
     ],
   },
   // MEI (Microempreendedor Individual) -- módulo próprio em destaque, 2026-12-03: reúne
@@ -108,10 +110,12 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'MEI',
     regimes: ['mei'],
     itens: [
-      { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal', recurso: 'ccmei' },
-      { nome: 'DAS do MEI', caminho: '/mei/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
-      { nome: 'Declaração Anual', caminho: '/mei/declaracao-anual', icone: FileSignature, modulo: 'fiscal', recurso: 'das' },
-      { nome: 'Parcelamento', caminho: '/mei/parcelamento', icone: HandCoins, modulo: 'fiscal', recurso: 'das' },
+      // Módulos quebrados (2026-12-18) -- plano "MEI básico" libera CCMEI + PGMEI + Caixa
+      // Postal; Declaração Anual (DASN-SIMEI) e Parcelamento só entram com fiscal_completo.
+      { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal_basico', recurso: 'ccmei' },
+      { nome: 'DAS do MEI', caminho: '/mei/das', icone: ReceiptText, modulo: 'fiscal_pgmei', recurso: 'das' },
+      { nome: 'Declaração Anual', caminho: '/mei/declaracao-anual', icone: FileSignature, modulo: 'fiscal_completo', recurso: 'das' },
+      { nome: 'Parcelamento', caminho: '/mei/parcelamento', icone: HandCoins, modulo: 'fiscal_completo', recurso: 'das' },
     ],
   },
   // NF-e/NFC-e (mercadoria) -- "Notas Fiscais" renomeado "NFe/NFC-e" pra distinguir de NFS-e
@@ -131,7 +135,9 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'NFS-e',
     itens: [
       { nome: 'Serviços Tomados', caminho: '/notas-servico', icone: FileStack, recurso: 'notas_servico' },
-      { nome: 'Emitir NFS-e', caminho: '/nfse-emitidas', icone: FileStack, recurso: 'nfse_emissao' },
+      // Só aparece com fiscal_completo (2026-12-18) -- emissão própria de NFS-e é parte do
+      // pacote fiscal completo (Lucro Presumido), não entra no MEI/Simples básico.
+      { nome: 'Emitir NFS-e', caminho: '/nfse-emitidas', icone: FileStack, modulo: 'fiscal_completo', recurso: 'nfse_emissao' },
     ],
   },
   // Fiscal agora só configuração -- PGDAS-D foi pra "Simples Nacional" (ajuste fino de
@@ -141,7 +147,7 @@ const SECOES_MENU: SecaoMenu[] = [
   {
     titulo: 'Fiscal',
     itens: [
-      { nome: 'DCTFWeb', caminho: '/fiscal/dctfweb', icone: FileSignature, modulo: 'fiscal', recurso: 'das' },
+      { nome: 'DCTFWeb', caminho: '/fiscal/dctfweb', icone: FileSignature, modulo: 'fiscal_completo', recurso: 'das' },
       { nome: 'Configuração', caminho: '/contabil/configuracoes-fiscais', icone: Settings, papeis: PAPEIS_CARTEIRA, recurso: 'configuracoes_fiscais' },
     ],
   },
@@ -150,7 +156,7 @@ const SECOES_MENU: SecaoMenu[] = [
   {
     titulo: 'Receita Federal',
     itens: [
-      { nome: 'Caixa Postal', caminho: '/caixa-postal', icone: Inbox, modulo: 'fiscal', recurso: 'caixa_postal' },
+      { nome: 'Caixa Postal', caminho: '/caixa-postal', icone: Inbox, modulo: 'fiscal_caixa_postal', recurso: 'caixa_postal' },
       { nome: 'Consulta CNPJ', caminho: '/contabil/consulta-cnpj', icone: Search, papeis: PAPEIS_CARTEIRA },
     ],
   },
