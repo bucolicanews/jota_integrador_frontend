@@ -596,7 +596,7 @@ export default function ContabilEmpresaDetalhe() {
 
         {abaAtiva === 'plano' && (
           <div className="rounded-lg bg-white p-6 shadow">
-            <CardGerenciarPlanoAssinatura empresaId={id} contadorId={empresa.contadorId} />
+            <CardGerenciarPlanoAssinatura empresaId={id} contadorId={empresa.contadorId} ehSuperAdmin={ehSuperAdmin} />
           </div>
         )}
 

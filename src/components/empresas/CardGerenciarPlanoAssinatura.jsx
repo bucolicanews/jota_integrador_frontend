@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import {
   atualizarVencimentoAssinatura,
@@ -8,6 +9,8 @@ import {
   listarPlanosRevendaCreditos,
   obterAssinatura,
 } from '../../servicos/assinatura';
+import { obterStatusPagbankConta } from '../../servicos/pagbankLicencas';
+import FormularioCheckoutPagbank from '../pagbank/FormularioCheckoutPagbank';
 
 const STATUS_ASSINATURA = {
   ativa: { rotulo: 'Ativa', cor: 'bg-green-50 text-green-700', icone: '🟢' },
@@ -51,15 +54,19 @@ function FormularioFatura({ onConfirmar, onCancelar, enviando }) {
  * navegar pra /contabil/assinatura. Mesmas chamadas de ContabilAssinatura, versão
  * compacta: trocar plano, editar vencimento manualmente, gerar fatura PIX pra enviar.
  */
-export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId }) {
+export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, ehSuperAdmin }) {
   const [assinatura, setAssinatura] = useState(null);
   const [planos, setPlanos] = useState([]);
   const [planosRevenda, setPlanosRevenda] = useState([]);
+  const [statusPagbank, setStatusPagbank] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(null);
 
   const [planoSelecionadoId, setPlanoSelecionadoId] = useState('');
   const [salvandoPlano, setSalvandoPlano] = useState(false);
+
+  const [pagandoTroca, setPagandoTroca] = useState(false);
+  const [resultadoTroca, setResultadoTroca] = useState(null);
 
   const [editandoVencimento, setEditandoVencimento] = useState(false);
   const [novoVencimento, setNovoVencimento] = useState('');
@@ -72,14 +79,16 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId }) 
   async function carregar() {
     setCarregando(true);
     try {
-      const [dadosAssinatura, dadosPlanos, dadosPlanosRevenda] = await Promise.all([
+      const [dadosAssinatura, dadosPlanos, dadosPlanosRevenda, dadosStatusPagbank] = await Promise.all([
         obterAssinatura(contadorId, empresaId),
         listarPlanos(),
         listarPlanosRevendaCreditos(contadorId).catch(() => []),
+        obterStatusPagbankConta(contadorId).catch(() => null),
       ]);
       setAssinatura(dadosAssinatura);
       setPlanos(dadosPlanos);
       setPlanosRevenda(dadosPlanosRevenda);
+      setStatusPagbank(dadosStatusPagbank);
       setPlanoSelecionadoId(dadosAssinatura?.planoId ?? '');
       setErro(null);
     } catch (erroRequisicao) {
@@ -106,6 +115,28 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId }) 
       setErro(erroRequisicao.message);
     } finally {
       setSalvandoPlano(false);
+    }
+  }
+
+  // Trocar PRA um plano pago, quando quem opera não é a plataforma -- não existe "ativar
+  // sem cobrar" nesse caso (só plataforma pode), então vira cobrança PIX/cartão de verdade
+  // (mesmo fluxo de ModalCadastrarEmpresa, aqui pra trocar o plano de uma empresa já existente).
+  async function aoConfirmarTrocaPaga(dadosPagamento) {
+    setPagandoTroca(true);
+    setErro(null);
+    try {
+      const resultado = await iniciarPagamentoAssinatura(contadorId, empresaId, {
+        planoId: planoSelecionadoId,
+        metodo: dadosPagamento.metodo,
+        cardEncrypted: dadosPagamento.cardEncrypted,
+        installments: dadosPagamento.installments,
+        customerEmail: dadosPagamento.customerEmail,
+      });
+      setResultadoTroca(resultado);
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
+    } finally {
+      setPagandoTroca(false);
     }
   }
 
@@ -149,6 +180,16 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId }) 
 
   const statusInfo = assinatura ? STATUS_ASSINATURA[assinatura.status] : null;
   const planoRevendaDoAtual = assinatura ? planosRevenda.find((pr) => pr.planoId === assinatura.planoId && pr.ativo) : null;
+
+  // Trocando pra um plano diferente do atual -- decide qual ação faz sentido mostrar:
+  // "Ativar sem cobrar" só existe pra plataforma ou plano grátis (nunca pro contador num
+  // plano pago, ver IniciarPagamentoAssinaturaCreditosUseCase/validarAtivacaoSemCobranca);
+  // senão vira cobrança PIX/cartão de verdade, igual ModalCadastrarEmpresa.
+  const trocaPendente = Boolean(planoSelecionadoId && planoSelecionadoId !== assinatura?.planoId);
+  const planoSelecionadoObj = planos.find((p) => p.id === planoSelecionadoId) ?? null;
+  const podeAtivarSemCobrar = ehSuperAdmin || Boolean(planoSelecionadoObj?.gratuito);
+  const planoRevendaSelecionado = planoSelecionadoId ? planosRevenda.find((pr) => pr.planoId === planoSelecionadoId && pr.ativo) : null;
+  const podeCobrarTroca = Boolean(planoRevendaSelecionado && statusPagbank?.temContaCadastrada && statusPagbank?.splitHabilitado);
 
   return (
     <div>
@@ -212,15 +253,17 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId }) 
             ))}
           </select>
         </div>
-        <button
-          type="button"
-          onClick={aoSalvarPlano}
-          disabled={salvandoPlano || !planoSelecionadoId || planoSelecionadoId === assinatura?.planoId}
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-        >
-          {salvandoPlano ? 'Salvando...' : 'Ativar sem cobrar'}
-        </button>
-        {assinatura && (
+        {trocaPendente && podeAtivarSemCobrar && (
+          <button
+            type="button"
+            onClick={aoSalvarPlano}
+            disabled={salvandoPlano}
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            {salvandoPlano ? 'Salvando...' : 'Ativar sem cobrar'}
+          </button>
+        )}
+        {!trocaPendente && assinatura && (
           planoRevendaDoAtual ? (
             <button
               type="button"
@@ -234,6 +277,30 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId }) 
           )
         )}
       </div>
+
+      {trocaPendente && !podeAtivarSemCobrar && (
+        podeCobrarTroca ? (
+          <FormularioCheckoutPagbank
+            enviando={pagandoTroca}
+            resultado={resultadoTroca}
+            onConfirmar={aoConfirmarTrocaPaga}
+            onCancelar={() => setPlanoSelecionadoId(assinatura?.planoId ?? '')}
+            rotuloConfirmarPix="Gerar PIX e trocar plano"
+            rotuloConfirmarCartao="Pagar e trocar plano"
+          />
+        ) : (
+          <p className="mt-2 flex items-center gap-2 text-xs text-amber-600">
+            {!statusPagbank?.temContaCadastrada
+              ? 'Cadastre sua conta PagBank antes de poder cobrar com esse plano.'
+              : 'Cadastre um preço de revenda pra esse plano antes de poder cobrar.'}
+            {!statusPagbank?.temContaCadastrada && (
+              <Link to="/minhas-licencas" className="shrink-0 rounded-md border border-amber-300 px-2 py-0.5 font-medium text-amber-700 hover:bg-amber-50">
+                Cadastrar
+              </Link>
+            )}
+          </p>
+        )
+      )}
 
       {mostrandoFatura && (
         <FormularioFatura enviando={gerandoFatura} onCancelar={() => setMostrandoFatura(false)} onConfirmar={aoGerarFatura} />
