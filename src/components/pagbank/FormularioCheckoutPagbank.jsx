@@ -52,12 +52,20 @@ export default function FormularioCheckoutPagbank({
   // cadastro de empresa com "cliente paga depois"), onde quem preenche este formulário
   // nunca tem o cartão de quem vai pagar pra digitar aqui.
   somentePix = false,
+  // Opcional: liga o polling automático do PIX gerado. `onVerificarPix(pagamentoId)` deve
+  // reconsultar o backend e devolver `true` quando o pagamento já tiver sido confirmado;
+  // `onPixConfirmado()` dispara depois de mostrar o selo verde, pra quem usa recarregar o
+  // estado (ex: assinatura/plano) sem precisar dar F5.
+  onVerificarPix = null,
+  onPixConfirmado = null,
+  intervaloVerificacaoPixMs = 4000,
 }) {
   const [metodo, setMetodo] = useState('pix');
   const [sdkPronto, setSdkPronto] = useState(Boolean(window.PagSeguro));
   const [erroSdk, setErroSdk] = useState(null);
   const [criptografando, setCriptografando] = useState(false);
   const [erroCartao, setErroCartao] = useState(null);
+  const [pixConfirmado, setPixConfirmado] = useState(false);
 
   const { register, handleSubmit, formState: { errors } } = useForm({
     defaultValues: { customerEmail: '', numero: '', validade: '', cvv: '', titular: '', installments: 1 },
@@ -69,6 +77,29 @@ export default function FormularioCheckoutPagbank({
       .then(() => setSdkPronto(true))
       .catch((e) => setErroSdk(e.message));
   }, [metodo, sdkPronto]);
+
+  // Enquanto o PIX tá pendente, reconsulta a PagBank sozinho -- sem isso só atualiza
+  // depois de um F5 manual (bug reportado: "atualizou sim após atualizar a página").
+  useEffect(() => {
+    if (!onVerificarPix || !resultado?.pixCode || !resultado?.pagamentoId || pixConfirmado) return;
+    let cancelado = false;
+    const intervalo = setInterval(async () => {
+      try {
+        const pago = await onVerificarPix(resultado.pagamentoId);
+        if (cancelado || !pago) return;
+        setPixConfirmado(true);
+        clearInterval(intervalo);
+        setTimeout(() => !cancelado && onPixConfirmado?.(), 1200);
+      } catch {
+        // Falha de rede numa verificação não é fatal -- só tenta de novo no próximo tick.
+      }
+    }, intervaloVerificacaoPixMs);
+    return () => {
+      cancelado = true;
+      clearInterval(intervalo);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onVerificarPix, resultado?.pixCode, resultado?.pagamentoId, pixConfirmado]);
 
   async function aoSubmeter(dados) {
     setErroCartao(null);
@@ -116,6 +147,14 @@ export default function FormularioCheckoutPagbank({
   }
 
   if (resultado) {
+    if (pixConfirmado) {
+      return (
+        <div className="mt-3 rounded-md border border-green-300 bg-green-50 p-3 text-center transition-colors duration-500">
+          <p className="text-sm font-medium text-green-800">✅ Pagamento confirmado -- acesso liberado.</p>
+        </div>
+      );
+    }
+
     return (
       <div className="mt-3 rounded-md border border-blue-200 bg-blue-50 p-3 text-center">
         {resultado.pixCode ? (
@@ -129,7 +168,14 @@ export default function FormularioCheckoutPagbank({
               className="w-full rounded-md border border-gray-300 bg-white p-2 text-xs"
               rows={3}
             />
-            <p className="mt-2 text-xs text-blue-700">Liberado automaticamente assim que o pagamento for confirmado.</p>
+            {onVerificarPix ? (
+              <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-blue-700">
+                <span className="flex h-2 w-2 animate-pulse rounded-full bg-blue-500" />
+                Aguardando confirmação do pagamento...
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-blue-700">Liberado automaticamente assim que o pagamento for confirmado.</p>
+            )}
           </>
         ) : (
           <p className="text-sm font-medium text-blue-800">Pagamento com cartão aprovado -- acesso liberado.</p>

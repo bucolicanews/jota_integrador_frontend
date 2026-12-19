@@ -335,6 +335,14 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
             onCancelar={() => setPlanoSelecionadoId(assinatura?.planoId ?? '')}
             rotuloConfirmarPix="Gerar PIX e trocar plano"
             rotuloConfirmarCartao="Pagar e trocar plano"
+            onVerificarPix={async (pagamentoId) => {
+              const atualizado = await verificarPagamentoAssinatura(contadorId, empresaId, pagamentoId);
+              return atualizado.status === 'pago';
+            }}
+            onPixConfirmado={async () => {
+              setResultadoTroca(null);
+              await carregar();
+            }}
           />
         ) : (
           <p className="mt-2 flex items-center gap-2 text-xs text-amber-600">
