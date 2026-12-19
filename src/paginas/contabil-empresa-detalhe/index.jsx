@@ -222,6 +222,7 @@ export default function ContabilEmpresaDetalhe() {
       reset({
         razaoSocial: dados.razaoSocial,
         nomeFantasia: dados.nomeFantasia ?? '',
+        email: dados.email ?? '',
         regimeTributario: dados.regimeTributario ?? '',
         apuracaoIbsCbsHibrida: dados.apuracaoIbsCbsHibrida ?? false,
         cnpj: dados.cnpj,
@@ -297,6 +298,7 @@ export default function ContabilEmpresaDetalhe() {
       await atualizarEmpresa(id, {
         razaoSocial: dados.razaoSocial,
         nomeFantasia: dados.nomeFantasia || null,
+        email: dados.email || null,
         regimeTributario: dados.regimeTributario || null,
         apuracaoIbsCbsHibrida: dados.regimeTributario === 'simples_nacional' ? dados.apuracaoIbsCbsHibrida : false,
         ...(empresa.tipo === 'interna_contador' ? { tipoPessoa: dados.tipoPessoa, crc: dados.crc || null } : {}),
@@ -488,6 +490,15 @@ export default function ContabilEmpresaDetalhe() {
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">Nome fantasia</label>
                 <input {...register('nomeFantasia')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">E-mail</label>
+                <input
+                  type="email"
+                  {...register('email', { pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'E-mail inválido' } })}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                />
+                {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
               </div>
 
               {empresa.tipo === 'interna_contador' && (
