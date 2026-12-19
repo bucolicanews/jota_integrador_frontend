@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
 import FormularioCheckoutPagbank from '../../components/pagbank/FormularioCheckoutPagbank';
+import LinkPagamentoCliente from '../../components/pagbank/LinkPagamentoCliente';
 import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
 import { obterEmpresa } from '../../servicos/empresas';
 import {
@@ -14,6 +15,7 @@ import {
   listarPlanos,
   listarPlanosRevendaCreditos,
   obterAssinatura,
+  enviarEmailLinkPagamentoAssinatura,
   revogarPagamentoAssinatura,
   verificarPagamentoAssinatura,
 } from '../../servicos/assinatura';
@@ -93,18 +95,13 @@ function ListaPagamentos({ pagamentos, processandoPagamentoId, onVerificar, onRe
   );
 }
 
-function CardPlano({ plano, planoRevenda, podeGerenciar, ehSuperAdmin, onAtivarManual, onCobrar, processando, resultadoPagamento }) {
+function CardPlano({ plano, planoRevenda, podeGerenciar, ehSuperAdmin, onAtivarManual, onCobrar, onGerarLink, onEnviarEmail, processando, resultadoPagamento }) {
   const expirado = plano.dataValidade && plano.dataValidade < new Date().toISOString().slice(0, 10);
-  // null | 'proprio' (contador paga o custo, PIX ou cartão) | 'cliente' (gera cobrança
-  // pro cliente pagar depois, preço de venda completo, só PIX -- contador nunca digita
-  // cartão de quem não é ele).
+  // null | 'proprio' (contador paga o custo, PIX ou cartão, escolhido na hora) | 'cliente'
+  // (gera só a INTENÇÃO, sem método -- o cliente escolhe PIX/cartão na própria página dele,
+  // ver LinkPagamentoCliente).
   const [modoCheckout, setModoCheckout] = useState(null);
-
-  const linkMailto = resultadoPagamento?.pagoPeloContador === false && resultadoPagamento?.pixCode
-    ? `mailto:${resultadoPagamento.customerEmail}?subject=${encodeURIComponent(`Pagamento -- ${plano.nome}`)}&body=${encodeURIComponent(
-        `Olá! Segue o código PIX pra ativar o plano "${plano.nome}":\n\n${resultadoPagamento.pixCode}`,
-      )}`
-    : null;
+  const linkPagamentoCliente = `${window.location.origin}/minha-assinatura`;
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
@@ -153,27 +150,35 @@ function CardPlano({ plano, planoRevenda, podeGerenciar, ehSuperAdmin, onAtivarM
       )}
       {expirado && <p className="mt-4 text-xs text-red-600">Plano expirado.</p>}
 
-      {modoCheckout && !resultadoPagamento && (
+      {modoCheckout === 'proprio' && !resultadoPagamento && (
         <FormularioCheckoutPagbank
           enviando={processando}
-          somentePix={modoCheckout === 'cliente'}
-          rotuloConfirmarPix={modoCheckout === 'proprio' ? 'Gerar PIX e pagar' : 'Gerar PIX pro cliente'}
+          rotuloConfirmarPix="Gerar PIX e pagar"
           onCancelar={() => setModoCheckout(null)}
-          onConfirmar={(dados) => onCobrar(plano, { ...dados, pagoPeloContador: modoCheckout === 'proprio' })}
+          onConfirmar={(dados) => onCobrar(plano, { ...dados, pagoPeloContador: true })}
         />
       )}
-
-      {resultadoPagamento && (
+      {modoCheckout === 'proprio' && resultadoPagamento && (
         <FormularioCheckoutPagbank resultado={resultadoPagamento} onConfirmar={() => {}} onCancelar={() => {}} />
       )}
 
-      {linkMailto && (
-        <a
-          href={linkMailto}
-          className="mt-2 inline-block rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          Enviar por e-mail pro cliente
-        </a>
+      {modoCheckout === 'cliente' && !resultadoPagamento && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => onGerarLink(plano)}
+            disabled={processando}
+            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {processando ? 'Gerando...' : 'Gerar link de pagamento'}
+          </button>
+          <button type="button" onClick={() => setModoCheckout(null)} className="rounded-md px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+            Cancelar
+          </button>
+        </div>
+      )}
+      {modoCheckout === 'cliente' && resultadoPagamento && (
+        <LinkPagamentoCliente linkPagamento={linkPagamentoCliente} onEnviarEmail={(email) => onEnviarEmail(plano, email)} />
       )}
     </div>
   );
@@ -264,6 +269,26 @@ export default function ContabilAssinatura() {
     } finally {
       setProcessandoPlanoId(null);
     }
+  }
+
+  // "Cliente paga depois" -- só cria a intenção (sem método), o cliente escolhe PIX/cartão
+  // na própria página dele depois (/minha-assinatura).
+  async function aoGerarLinkCliente(plano) {
+    setProcessandoPlanoId(plano.id);
+    setErro(null);
+    try {
+      const resultado = await iniciarPagamentoAssinatura(contadorId, empresaId, { planoId: plano.id, pagoPeloContador: false });
+      setResultadosPix((atual) => ({ ...atual, [plano.id]: resultado }));
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
+    } finally {
+      setProcessandoPlanoId(null);
+    }
+  }
+
+  async function aoEnviarEmailCliente(plano, email) {
+    const pagamentoId = resultadosPix[plano.id]?.pagamentoId;
+    await enviarEmailLinkPagamentoAssinatura(contadorId, empresaId, pagamentoId, email);
   }
 
   async function aoBloquear() {
@@ -429,6 +454,8 @@ export default function ContabilAssinatura() {
                           ehSuperAdmin={ehSuperAdmin}
                           onAtivarManual={aoAtivarManual}
                           onCobrar={aoCobrar}
+                          onGerarLink={aoGerarLinkCliente}
+                          onEnviarEmail={aoEnviarEmailCliente}
                           processando={processandoPlanoId === plano.id}
                           resultadoPagamento={resultadosPix[plano.id]}
                         />

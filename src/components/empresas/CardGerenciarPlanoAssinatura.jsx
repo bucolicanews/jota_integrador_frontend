@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import {
   atualizarVencimentoAssinatura,
   ativarAssinaturaManual,
+  enviarEmailLinkPagamentoAssinatura,
   iniciarPagamentoAssinatura,
   listarPagamentosAssinatura,
   listarPlanos,
@@ -14,6 +15,7 @@ import {
 } from '../../servicos/assinatura';
 import { obterStatusPagbankConta } from '../../servicos/pagbankLicencas';
 import FormularioCheckoutPagbank from '../pagbank/FormularioCheckoutPagbank';
+import LinkPagamentoCliente from '../pagbank/LinkPagamentoCliente';
 
 const STATUS_ASSINATURA = {
   ativa: { rotulo: 'Ativa', cor: 'bg-green-50 text-green-700', icone: '🟢' },
@@ -141,8 +143,8 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
   // Trocar PRA um plano pago, quando quem opera não é a plataforma -- não existe "ativar
   // sem cobrar" nesse caso (só plataforma pode), então vira cobrança PIX/cartão de verdade
   // (mesmo fluxo de ModalCadastrarEmpresa, aqui pra trocar o plano de uma empresa já existente).
+  // Só "eu pago agora" usa isso -- o contador escolhe o método na hora, sem passo extra.
   async function aoConfirmarTrocaPaga(dadosPagamento) {
-    const pagoPeloContador = modoCheckoutTroca === 'proprio';
     setPagandoTroca(true);
     setErro(null);
     try {
@@ -152,9 +154,28 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
         cardEncrypted: dadosPagamento.cardEncrypted,
         installments: dadosPagamento.installments,
         customerEmail: dadosPagamento.customerEmail,
-        pagoPeloContador,
+        pagoPeloContador: true,
       });
-      setResultadoTroca({ ...resultado, customerEmail: dadosPagamento.customerEmail, pagoPeloContador });
+      setResultadoTroca(resultado);
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
+    } finally {
+      setPagandoTroca(false);
+    }
+  }
+
+  // "Cliente paga depois" -- só cria a INTENÇÃO (sem método escolhido, sem ordem PagBank
+  // ainda). O cliente escolhe PIX ou cartão na própria página dele (/minha-assinatura,
+  // self-service, ele já tem login); o contador só manda o link/e-mail.
+  async function aoGerarLinkCliente() {
+    setPagandoTroca(true);
+    setErro(null);
+    try {
+      const resultado = await iniciarPagamentoAssinatura(contadorId, empresaId, {
+        planoId: planoSelecionadoId,
+        pagoPeloContador: false,
+      });
+      setResultadoTroca(resultado);
     } catch (erroRequisicao) {
       setErro(erroRequisicao.message);
     } finally {
@@ -240,11 +261,7 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
   const planoRevendaSelecionado = planoSelecionadoId ? planosRevenda.find((pr) => pr.planoId === planoSelecionadoId && pr.ativo) : null;
   const podeCobrarTroca = Boolean(planoRevendaSelecionado && statusPagbank?.temContaCadastrada && statusPagbank?.splitHabilitado);
   const pagamentoPendente = pagamentos.find((p) => p.status === 'pendente') ?? null;
-  const linkMailtoTroca = resultadoTroca?.pagoPeloContador === false && resultadoTroca?.pixCode
-    ? `mailto:${resultadoTroca.customerEmail}?subject=${encodeURIComponent(`Pagamento -- ${planoSelecionadoObj?.nome ?? 'plano'}`)}&body=${encodeURIComponent(
-        `Olá! Segue o código PIX pra ativar o plano "${planoSelecionadoObj?.nome ?? ''}":\n\n${resultadoTroca.pixCode}`,
-      )}`
-    : null;
+  const linkPagamentoCliente = `${window.location.origin}/minha-assinatura`;
 
   return (
     <div>
@@ -358,17 +375,16 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
                 </button>
               </div>
             )}
-            {modoCheckoutTroca && (
+            {modoCheckoutTroca === 'proprio' && (
               <FormularioCheckoutPagbank
                 enviando={pagandoTroca}
                 resultado={resultadoTroca}
-                somentePix={modoCheckoutTroca === 'cliente'}
                 onConfirmar={aoConfirmarTrocaPaga}
                 onCancelar={() => {
                   setModoCheckoutTroca(null);
                   setPlanoSelecionadoId(assinatura?.planoId ?? '');
                 }}
-                rotuloConfirmarPix={modoCheckoutTroca === 'proprio' ? 'Gerar PIX e trocar plano' : 'Gerar PIX pro cliente'}
+                rotuloConfirmarPix="Gerar PIX e trocar plano"
                 rotuloConfirmarCartao="Pagar e trocar plano"
                 onVerificarPix={async (pagamentoId) => {
                   const atualizado = await verificarPagamentoAssinatura(contadorId, empresaId, pagamentoId);
@@ -381,13 +397,33 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
                 }}
               />
             )}
-            {linkMailtoTroca && (
-              <a
-                href={linkMailtoTroca}
-                className="mt-2 inline-block rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-              >
-                Enviar por e-mail pro cliente
-              </a>
+            {modoCheckoutTroca === 'cliente' && !resultadoTroca && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={aoGerarLinkCliente}
+                  disabled={pagandoTroca}
+                  className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {pagandoTroca ? 'Gerando...' : 'Gerar link de pagamento'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModoCheckoutTroca(null);
+                    setPlanoSelecionadoId(assinatura?.planoId ?? '');
+                  }}
+                  className="rounded-md px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100"
+                >
+                  Cancelar
+                </button>
+              </div>
+            )}
+            {modoCheckoutTroca === 'cliente' && resultadoTroca && (
+              <LinkPagamentoCliente
+                linkPagamento={linkPagamentoCliente}
+                onEnviarEmail={(email) => enviarEmailLinkPagamentoAssinatura(contadorId, empresaId, resultadoTroca.pagamentoId, email)}
+              />
             )}
           </>
         ) : (

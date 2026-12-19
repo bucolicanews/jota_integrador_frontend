@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { iniciarMinhaAssinatura, listarMeusPlanosRevendaCreditos, obterMeuPagamentoPendente, obterMinhaAssinatura } from '../../servicos/assinatura';
+import {
+  escolherMetodoPagamentoMinhaAssinatura,
+  iniciarMinhaAssinatura,
+  listarMeusPlanosRevendaCreditos,
+  obterMeuPagamentoPendente,
+  obterMinhaAssinatura,
+} from '../../servicos/assinatura';
 import FormularioCheckoutPagbank from '../pagbank/FormularioCheckoutPagbank';
 
 const formatarMoeda = (valor) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor ?? 0);
@@ -25,6 +31,8 @@ export default function CardMinhaAssinatura({ empresaId }) {
   const [processando, setProcessando] = useState(false);
   const [resultadoPix, setResultadoPix] = useState(null);
   const [pagamentoPendente, setPagamentoPendente] = useState(undefined); // undefined = carregando, null = nenhum
+  const [processandoMetodo, setProcessandoMetodo] = useState(false);
+  const [resultadoEscolhaMetodo, setResultadoEscolhaMetodo] = useState(null);
 
   function carregar() {
     Promise.all([obterMinhaAssinatura(empresaId), listarMeusPlanosRevendaCreditos(empresaId), obterMeuPagamentoPendente(empresaId)])
@@ -36,6 +44,23 @@ export default function CardMinhaAssinatura({ empresaId }) {
       .catch((e) => setErro(e.message));
   }
   useEffect(carregar, [empresaId]);
+
+  async function aoEscolherMetodo(dados) {
+    setProcessandoMetodo(true);
+    try {
+      const resultado = await escolherMetodoPagamentoMinhaAssinatura(empresaId, pagamentoPendente.id, {
+        metodo: dados.metodo,
+        cardEncrypted: dados.cardEncrypted,
+        installments: dados.installments,
+        customerEmail: dados.customerEmail,
+      });
+      setResultadoEscolhaMetodo(resultado);
+    } catch (e) {
+      setErro(e.message);
+    } finally {
+      setProcessandoMetodo(false);
+    }
+  }
 
   async function aoAssinar(dados) {
     setProcessando(true);
@@ -92,10 +117,23 @@ export default function CardMinhaAssinatura({ empresaId }) {
         <p className="text-sm text-gray-600">Nenhuma assinatura ainda.</p>
       )}
 
-      {/* Já existe uma cobrança gerada (por ela mesma ou pelo contador na criação da
-          empresa, "cliente paga depois") -- mostra pra pagar/continuar, nunca deixa
-          escolher outro plano em paralelo (o backend só permite 1 pendente por empresa). */}
-      {pagamentoPendente && (
+      {/* Já existe uma cobrança gerada (por ela mesma ou pelo contador, "cliente paga
+          depois") -- mostra pra pagar/continuar, nunca deixa escolher outro plano em
+          paralelo (o backend só permite 1 pendente por empresa). Sem pagbankOrderId ainda =
+          o contador só criou a intenção (link/e-mail) -- ela escolhe PIX/cartão aqui. */}
+      {pagamentoPendente && !pagamentoPendente.pagbankOrderId && !resultadoEscolhaMetodo && (
+        <FormularioCheckoutPagbank
+          enviando={processandoMetodo}
+          rotuloConfirmarPix="Gerar PIX"
+          rotuloConfirmarCartao="Pagar com cartão"
+          onCancelar={() => {}}
+          onConfirmar={aoEscolherMetodo}
+        />
+      )}
+      {pagamentoPendente && !pagamentoPendente.pagbankOrderId && resultadoEscolhaMetodo && (
+        <FormularioCheckoutPagbank resultado={resultadoEscolhaMetodo} onConfirmar={() => {}} onCancelar={() => {}} />
+      )}
+      {pagamentoPendente && pagamentoPendente.pagbankOrderId && (
         <FormularioCheckoutPagbank resultado={pagamentoPendente} onConfirmar={() => {}} onCancelar={() => {}} />
       )}
 

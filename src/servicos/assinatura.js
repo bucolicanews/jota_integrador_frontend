@@ -35,6 +35,8 @@ export const revogarPagamentoAssinatura = (contadorId, empresaId, pagamentoId) =
   api.post(`/contadores/${contadorId}/empresas/${empresaId}/assinatura/pagamentos/${pagamentoId}/revogar`);
 export const verificarPagamentoAssinatura = (contadorId, empresaId, pagamentoId) =>
   api.post(`/contadores/${contadorId}/empresas/${empresaId}/assinatura/pagamentos/${pagamentoId}/verificar`);
+export const enviarEmailLinkPagamentoAssinatura = (contadorId, empresaId, pagamentoId, email) =>
+  api.post(`/contadores/${contadorId}/empresas/${empresaId}/assinatura/pagamentos/${pagamentoId}/enviar-email`, { email });
 
 export const listarPlanosRevendaCreditos = (contadorId) => api.get(`/contadores/${contadorId}/planos-revenda-creditos`);
 export const criarPlanoRevendaCredito = (contadorId, { planoId, nome, valorVenda }) =>
@@ -47,6 +49,16 @@ export const atualizarPlanoRevendaCredito = (contadorId, id, dados) =>
 // AssinaturaEmpresaController no backend).
 export const obterMinhaAssinatura = (empresaId) => api.get(`/empresas/${empresaId}/assinatura`);
 export const obterMeuPagamentoPendente = (empresaId) => api.get(`/empresas/${empresaId}/assinatura/pagamento-pendente`);
+// 2º passo de "cliente paga depois": contador já gerou a intenção sem método, a empresa
+// escolhe PIX/cartão aqui (mesma tela de self-service, ver CardMinhaAssinatura).
+export const escolherMetodoPagamentoMinhaAssinatura = (empresaId, pagamentoId, { metodo, cardEncrypted, installments, customerEmail, customerTelefoneE164 }) =>
+  api.post(`/empresas/${empresaId}/assinatura/pagamentos/${pagamentoId}/escolher-metodo`, {
+    metodo,
+    cardEncrypted,
+    installments,
+    customerEmail,
+    customerTelefoneE164,
+  });
 export const listarMeusPlanosRevendaCreditos = (empresaId) => api.get(`/empresas/${empresaId}/assinatura/planos-revenda`);
 export const iniciarMinhaAssinatura = (empresaId, { planoId, metodo, cardEncrypted, installments, customerEmail, customerTelefoneE164 }) =>
   api.post(`/empresas/${empresaId}/assinatura/iniciar-pagamento`, {
