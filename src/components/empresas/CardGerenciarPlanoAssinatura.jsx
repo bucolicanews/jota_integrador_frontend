@@ -5,9 +5,12 @@ import {
   atualizarVencimentoAssinatura,
   ativarAssinaturaManual,
   iniciarPagamentoAssinatura,
+  listarPagamentosAssinatura,
   listarPlanos,
   listarPlanosRevendaCreditos,
   obterAssinatura,
+  revogarPagamentoAssinatura,
+  verificarPagamentoAssinatura,
 } from '../../servicos/assinatura';
 import { obterStatusPagbankConta } from '../../servicos/pagbankLicencas';
 import FormularioCheckoutPagbank from '../pagbank/FormularioCheckoutPagbank';
@@ -18,6 +21,14 @@ const STATUS_ASSINATURA = {
   bloqueada: { rotulo: 'Bloqueada', cor: 'bg-amber-50 text-amber-700', icone: '🟡' },
   cancelada: { rotulo: 'Cancelada', cor: 'bg-gray-100 text-gray-600', icone: '⚪' },
 };
+
+const STATUS_PAGAMENTO = {
+  pendente: { rotulo: 'Pendente', cor: 'bg-amber-50 text-amber-700', icone: '🟡' },
+  pago: { rotulo: 'Pago', cor: 'bg-green-50 text-green-700', icone: '🟢' },
+  falhou: { rotulo: 'Falhou/Revogado', cor: 'bg-gray-100 text-gray-600', icone: '⚪' },
+};
+
+const formatarDataHora = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR') : '—');
 
 const formatarData = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
 // yyyy-mm-dd pro <input type="date"> -- vencimento é sempre fim do dia, não interessa a hora aqui.
@@ -68,6 +79,9 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
   const [pagandoTroca, setPagandoTroca] = useState(false);
   const [resultadoTroca, setResultadoTroca] = useState(null);
 
+  const [pagamentos, setPagamentos] = useState([]);
+  const [processandoPagamentoId, setProcessandoPagamentoId] = useState(null);
+
   const [editandoVencimento, setEditandoVencimento] = useState(false);
   const [novoVencimento, setNovoVencimento] = useState('');
   const [salvandoVencimento, setSalvandoVencimento] = useState(false);
@@ -79,16 +93,18 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
   async function carregar() {
     setCarregando(true);
     try {
-      const [dadosAssinatura, dadosPlanos, dadosPlanosRevenda, dadosStatusPagbank] = await Promise.all([
+      const [dadosAssinatura, dadosPlanos, dadosPlanosRevenda, dadosStatusPagbank, dadosPagamentos] = await Promise.all([
         obterAssinatura(contadorId, empresaId),
         listarPlanos(),
         listarPlanosRevendaCreditos(contadorId).catch(() => []),
         obterStatusPagbankConta(contadorId).catch(() => null),
+        listarPagamentosAssinatura(contadorId, empresaId).catch(() => []),
       ]);
       setAssinatura(dadosAssinatura);
       setPlanos(dadosPlanos);
       setPlanosRevenda(dadosPlanosRevenda);
       setStatusPagbank(dadosStatusPagbank);
+      setPagamentos(dadosPagamentos);
       setPlanoSelecionadoId(dadosAssinatura?.planoId ?? '');
       setErro(null);
     } catch (erroRequisicao) {
@@ -137,6 +153,33 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
       setErro(erroRequisicao.message);
     } finally {
       setPagandoTroca(false);
+    }
+  }
+
+  async function aoRevogarPagamento(pagamentoId) {
+    if (!window.confirm('Revogar este pagamento pendente? Libera pra gerar um novo.')) return;
+    setProcessandoPagamentoId(pagamentoId);
+    setErro(null);
+    try {
+      await revogarPagamentoAssinatura(contadorId, empresaId, pagamentoId);
+      await carregar();
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
+    } finally {
+      setProcessandoPagamentoId(null);
+    }
+  }
+
+  async function aoVerificarPagamento(pagamentoId) {
+    setProcessandoPagamentoId(pagamentoId);
+    setErro(null);
+    try {
+      await verificarPagamentoAssinatura(contadorId, empresaId, pagamentoId);
+      await carregar();
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
+    } finally {
+      setProcessandoPagamentoId(null);
     }
   }
 
@@ -190,6 +233,7 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
   const podeAtivarSemCobrar = ehSuperAdmin || Boolean(planoSelecionadoObj?.gratuito);
   const planoRevendaSelecionado = planoSelecionadoId ? planosRevenda.find((pr) => pr.planoId === planoSelecionadoId && pr.ativo) : null;
   const podeCobrarTroca = Boolean(planoRevendaSelecionado && statusPagbank?.temContaCadastrada && statusPagbank?.splitHabilitado);
+  const pagamentoPendente = pagamentos.find((p) => p.status === 'pendente') ?? null;
 
   return (
     <div>
@@ -279,7 +323,11 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
       </div>
 
       {trocaPendente && !podeAtivarSemCobrar && (
-        podeCobrarTroca ? (
+        pagamentoPendente ? (
+          <p className="mt-2 text-xs text-amber-600">
+            Já existe um pagamento pendente pra esta empresa -- revoga ele na lista de "Pagamentos" abaixo antes de gerar outro.
+          </p>
+        ) : podeCobrarTroca ? (
           <FormularioCheckoutPagbank
             enviando={pagandoTroca}
             resultado={resultadoTroca}
@@ -319,6 +367,50 @@ export default function CardGerenciarPlanoAssinatura({ empresaId, contadorId, eh
               rows={3}
             />
           )}
+        </div>
+      )}
+
+      {pagamentos.length > 0 && (
+        <div className="mt-4 border-t border-gray-100 pt-3">
+          <p className="mb-2 text-xs font-medium text-gray-700">Pagamentos desta empresa</p>
+          <ul className="space-y-1.5">
+            {pagamentos.map((pagamento) => {
+              const infoStatus = STATUS_PAGAMENTO[pagamento.status];
+              const processandoEste = processandoPagamentoId === pagamento.id;
+              return (
+                <li key={pagamento.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 px-3 py-1.5 text-xs">
+                  <span className="flex items-center gap-2">
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${infoStatus.cor}`}>
+                      {infoStatus.icone} {infoStatus.rotulo}
+                    </span>
+                    <span className="text-gray-600">
+                      {pagamento.metodo === 'pix' ? 'PIX' : 'Cartão'} -- R$ {pagamento.valorTotal.toFixed(2)} -- {formatarDataHora(pagamento.criadoEm)}
+                    </span>
+                  </span>
+                  {pagamento.status === 'pendente' && (
+                    <span className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => aoVerificarPagamento(pagamento.id)}
+                        disabled={processandoEste}
+                        className="rounded-md border border-gray-300 px-2 py-1 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                      >
+                        {processandoEste ? 'Verificando...' : 'Verificar na PagBank'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => aoRevogarPagamento(pagamento.id)}
+                        disabled={processandoEste}
+                        className="rounded-md border border-red-200 px-2 py-1 font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        Revogar
+                      </button>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </div>

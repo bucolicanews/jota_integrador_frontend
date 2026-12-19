@@ -29,6 +29,13 @@ export const iniciarPagamentoAssinatura = (
     pagoPeloContador,
   });
 
+export const listarPagamentosAssinatura = (contadorId, empresaId) =>
+  api.get(`/contadores/${contadorId}/empresas/${empresaId}/assinatura/pagamentos`);
+export const revogarPagamentoAssinatura = (contadorId, empresaId, pagamentoId) =>
+  api.post(`/contadores/${contadorId}/empresas/${empresaId}/assinatura/pagamentos/${pagamentoId}/revogar`);
+export const verificarPagamentoAssinatura = (contadorId, empresaId, pagamentoId) =>
+  api.post(`/contadores/${contadorId}/empresas/${empresaId}/assinatura/pagamentos/${pagamentoId}/verificar`);
+
 export const listarPlanosRevendaCreditos = (contadorId) => api.get(`/contadores/${contadorId}/planos-revenda-creditos`);
 export const criarPlanoRevendaCredito = (contadorId, { planoId, nome, valorVenda }) =>
   api.post(`/contadores/${contadorId}/planos-revenda-creditos`, { planoId, nome, valorVenda });
