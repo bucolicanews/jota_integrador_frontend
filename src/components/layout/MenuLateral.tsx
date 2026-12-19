@@ -5,6 +5,7 @@ import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, CloudDo
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { useModulosLicenciados } from '../../hooks/useModulosLicenciados';
+import { useRegimeTributarioAtivo } from '../../hooks/useRegimeTributarioAtivo';
 import { listarPermissoesUsuario } from '../../servicos/usuarios';
 
 // Sem acento, sem caixa -- mesmo princípio da busca rápida de produtos do DeliveryHub
@@ -41,6 +42,11 @@ interface ItemMenu {
 interface SecaoMenu {
   titulo: string;
   itens: ItemMenu[];
+  // Ausente = qualquer regime (ou empresa sem regime definido ainda). Presente = seção
+  // inteira só aparece se o regimeTributario da empresa ativa bater com um da lista
+  // (useRegimeTributarioAtivo). MEI e Simples Nacional são regimes distintos -- MEI nunca
+  // deveria ver PGDAS-D/DEFIS, nem Simples Nacional "regular" ver CCMEI/PGMEI/DASN-SIMEI.
+  regimes?: string[];
 }
 
 // Papéis que navegam a carteira (contador de verdade + plataforma, que usa o workspace fixo
@@ -78,9 +84,11 @@ const SECOES_MENU: SecaoMenu[] = [
   // antiga seção "Fiscal" (ajuste fino de menu, 2026-12-01). CCMEI saiu de aqui pra "MEI"
   // (módulo próprio, 2026-12-03) -- é exclusivo de MEI, não de Simples Nacional em geral.
   // PGDAS-D (apuração/transmissão da declaração) veio de "Fiscal" pra cá, mesmo motivo
-  // (2026-12-05).
+  // (2026-12-05). Seção inteira só aparece pra empresa com regime 'simples_nacional' --
+  // MEI é regime próprio, não vê isso (2026-12-18).
   {
     titulo: 'Simples Nacional',
+    regimes: ['simples_nacional'],
     itens: [
       { nome: 'PGDAS-D', caminho: '/apuracao-tributaria', icone: Scale, recurso: 'notas_fiscais' },
       { nome: 'DAS', caminho: '/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
@@ -94,9 +102,11 @@ const SECOES_MENU: SecaoMenu[] = [
   },
   // MEI (Microempreendedor Individual) -- módulo próprio em destaque, 2026-12-03: reúne
   // TODA ferramenta exclusiva de MEI (CCMEI + PGMEI + DASN-SIMEI + parcelamento),
-  // antes espalhada entre "Simples Nacional" e "Consultas Avançadas".
+  // antes espalhada entre "Simples Nacional" e "Consultas Avançadas". Seção inteira só
+  // aparece pra empresa com regime 'mei' (2026-12-18).
   {
     titulo: 'MEI',
+    regimes: ['mei'],
     itens: [
       { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal', recurso: 'ccmei' },
       { nome: 'DAS do MEI', caminho: '/mei/das', icone: ReceiptText, modulo: 'fiscal', recurso: 'das' },
@@ -316,6 +326,7 @@ interface MenuLateralProps {
 export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
   const localizacao = useLocation();
   const { temModulo } = useModulosLicenciados();
+  const regimeAtivo = useRegimeTributarioAtivo();
   const { usuario } = useSelector((state: any) => state.autenticacao);
   const ehEmpresa = usuario?.papel === 'EMPRESARIO_DONO' || usuario?.papel === 'OPERADOR_EMPRESA';
   const restrito = PAPEIS_RESTRITOS_POR_PERMISSAO.includes(usuario?.papel);
@@ -358,6 +369,7 @@ export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
         </div>
       </div>
       {SECOES_MENU.map((secao) => {
+        if (secao.regimes && regimeAtivo && !secao.regimes.includes(regimeAtivo)) return null;
         const secaoBate = buscaNormalizada !== '' && normalizarBusca(secao.titulo).includes(buscaNormalizada);
         const itensVisiveis = secao.itens.filter(
           (item) =>
