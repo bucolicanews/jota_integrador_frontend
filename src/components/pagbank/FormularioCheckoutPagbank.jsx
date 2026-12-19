@@ -66,6 +66,13 @@ export default function FormularioCheckoutPagbank({
   const [criptografando, setCriptografando] = useState(false);
   const [erroCartao, setErroCartao] = useState(null);
   const [pixConfirmado, setPixConfirmado] = useState(false);
+  const [codigoCopiado, setCodigoCopiado] = useState(false);
+
+  function copiarCodigoPix(codigo) {
+    navigator.clipboard.writeText(codigo);
+    setCodigoCopiado(true);
+    setTimeout(() => setCodigoCopiado(false), 2000);
+  }
 
   const { register, handleSubmit, formState: { errors } } = useForm({
     defaultValues: { customerEmail: '', numero: '', validade: '', cvv: '', titular: '', installments: 1 },
@@ -168,6 +175,13 @@ export default function FormularioCheckoutPagbank({
               className="w-full rounded-md border border-gray-300 bg-white p-2 text-xs"
               rows={3}
             />
+            <button
+              type="button"
+              onClick={() => copiarCodigoPix(resultado.pixCode)}
+              className="mt-2 w-full rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 sm:w-auto"
+            >
+              {codigoCopiado ? 'Copiado!' : 'Copiar código PIX'}
+            </button>
             {onVerificarPix ? (
               <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-blue-700">
                 <span className="flex h-2 w-2 animate-pulse rounded-full bg-blue-500" />
