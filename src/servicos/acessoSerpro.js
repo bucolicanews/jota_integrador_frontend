@@ -7,6 +7,9 @@ export const atualizarStatusProcuracao = (empresaId, dados) =>
 // Sincronização sob demanda (contador/empresário) -- chama o SERPRO de verdade pra
 // atualizar o status local, sem esperar o cron diário (5h). Mesmo custo de crédito do cron.
 export const sincronizarProcuracao = (empresaId) => api.post(`/empresas/${empresaId}/procuracao/sincronizar`);
+// Confirmação manual (contador/empresário) -- fallback enquanto o sync automático não é
+// confiável em produção. Marca ativa sem chamar o SERPRO, sem gastar crédito.
+export const confirmarProcuracaoManualmente = (empresaId) => api.post(`/empresas/${empresaId}/procuracao/confirmar-manual`);
 
 // Certificado (Modo B) -- metadados só (arquivo/senha nunca voltam da API, docs/SEGURANCA.md)
 export const listarCertificados = (empresaId) => api.get(`/empresas/${empresaId}/certificado`);

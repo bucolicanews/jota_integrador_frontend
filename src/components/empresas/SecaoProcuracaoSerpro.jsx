@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { atualizarStatusProcuracao, obterProcuracao, sincronizarProcuracao } from '../../servicos/acessoSerpro';
+import {
+  atualizarStatusProcuracao,
+  confirmarProcuracaoManualmente,
+  obterProcuracao,
+  sincronizarProcuracao,
+} from '../../servicos/acessoSerpro';
 import { notificarSaldoCreditosAtualizado, obterSaldoCreditos } from '../../servicos/creditos';
 
 const STATUS_PROCURACAO = {
@@ -22,6 +27,7 @@ export default function SecaoProcuracaoSerpro({ empresaId, podeEditar }) {
   const [editando, setEditando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   const [mensagemCredito, setMensagemCredito] = useState(null);
   const { register, handleSubmit, reset } = useForm();
 
@@ -67,6 +73,18 @@ export default function SecaoProcuracaoSerpro({ empresaId, podeEditar }) {
       setErro(erroRequisicao.message);
     } finally {
       setSincronizando(false);
+    }
+  }
+
+  async function aoConfirmarManualmente() {
+    setConfirmando(true);
+    try {
+      await confirmarProcuracaoManualmente(empresaId);
+      await carregar();
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
+    } finally {
+      setConfirmando(false);
     }
   }
 
@@ -131,6 +149,15 @@ export default function SecaoProcuracaoSerpro({ empresaId, podeEditar }) {
         >
           {sincronizando ? 'Sincronizando...' : 'Sincronizar com o SERPRO agora'}
         </button>
+        {(procuracao.status === 'pendente' || procuracao.status === 'expirada') && (
+          <button
+            onClick={aoConfirmarManualmente}
+            disabled={confirmando}
+            className="rounded-md border border-green-300 px-3 py-1.5 text-sm font-medium text-green-700 hover:bg-green-50 disabled:opacity-50"
+          >
+            {confirmando ? 'Confirmando...' : 'Já outorguei no gov.br -- confirmar manualmente'}
+          </button>
+        )}
         {podeEditar && !editando && (
           <button
             onClick={() => setEditando(true)}
