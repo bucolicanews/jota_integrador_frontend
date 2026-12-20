@@ -379,7 +379,7 @@ export default function ContabilAdminEmpresas() {
           <p className="text-sm text-gray-500">Carregando...</p>
         ) : empresasFiltradas.length === 0 ? (
           <p className="rounded-lg bg-white p-6 text-center text-sm text-gray-500 shadow">
-            {empresas.length === 0 ? 'Nenhuma empresa cadastrada ainda.' : 'Nenhuma empresa encontrada com esses filtros.'}
+            {(empresas?.length ?? 0) === 0 ? 'Nenhuma empresa cadastrada ainda.' : 'Nenhuma empresa encontrada com esses filtros.'}
           </p>
         ) : visualizacao === 'lista' ? (
           <div className="overflow-x-auto rounded-lg bg-white shadow">
