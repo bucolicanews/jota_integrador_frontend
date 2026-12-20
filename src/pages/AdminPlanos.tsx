@@ -240,7 +240,7 @@ interface DadosNovaConsultaIncluida {
   idSistema: string;
   quantidadePorPeriodo: number;
   periodo: 'semanal' | 'mensal' | 'trimestral' | 'semestral' | 'anual';
-  diaDoMes: number;
+  diasDoMes: number[];
   mesDoPeriodo: number;
 }
 
@@ -287,12 +287,26 @@ function SecaoConsultasIncluidas({ planoId }: { planoId: string }) {
     control,
     reset,
     watch,
+    setValue,
     formState: { isSubmitting, errors },
   } = useForm<DadosNovaConsultaIncluida>({
-    defaultValues: { idSistema: '', quantidadePorPeriodo: 1, periodo: 'mensal', diaDoMes: 1, mesDoPeriodo: 1 },
+    defaultValues: { idSistema: '', quantidadePorPeriodo: 1, periodo: 'mensal', diasDoMes: [1], mesDoPeriodo: 1 },
   });
   const periodoEscolhido = watch('periodo');
+  const quantidadeEscolhida = watch('quantidadePorPeriodo');
+  const diasDoMesAtuais = watch('diasDoMes');
   const mesesPorCicloEscolhido = MESES_POR_CICLO[periodoEscolhido];
+
+  // Mantém diasDoMes do mesmo tamanho de quantidadePorPeriodo -- um dia por unidade de
+  // cota, nunca mais nem menos (backend exige cardinalidade igual).
+  useEffect(() => {
+    const quantidade = Math.max(1, Number(quantidadeEscolhida) || 1);
+    const atuais = diasDoMesAtuais ?? [];
+    if (atuais.length === quantidade) return;
+    const ajustado = Array.from({ length: quantidade }, (_, i) => atuais[i] ?? 1);
+    setValue('diasDoMes', ajustado);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quantidadeEscolhida]);
 
   function carregar() {
     setCarregando(true);
@@ -304,6 +318,11 @@ function SecaoConsultasIncluidas({ planoId }: { planoId: string }) {
   useEffect(carregar, [planoId]);
 
   async function aoSalvar(dados: DadosNovaConsultaIncluida) {
+    const diasDoMes = (dados.diasDoMes ?? []).map(Number);
+    if (dados.periodo !== 'semanal' && new Set(diasDoMes).size !== diasDoMes.length) {
+      showError('Os dias não podem se repetir -- escolha um dia diferente por unidade de quantidade.');
+      return;
+    }
     try {
       const mesesPorCiclo = MESES_POR_CICLO[dados.periodo];
       await definirConsultaIncluida(
@@ -311,11 +330,11 @@ function SecaoConsultasIncluidas({ planoId }: { planoId: string }) {
         dados.idSistema.trim().toUpperCase(),
         Number(dados.quantidadePorPeriodo),
         dados.periodo,
-        dados.periodo === 'semanal' ? undefined : Number(dados.diaDoMes),
+        dados.periodo === 'semanal' ? undefined : diasDoMes,
         mesesPorCiclo ? Number(dados.mesDoPeriodo) : undefined,
       );
       showSuccess('Cota incluída salva com sucesso.');
-      reset({ idSistema: '', quantidadePorPeriodo: 1, periodo: 'mensal', diaDoMes: 1, mesDoPeriodo: 1 });
+      reset({ idSistema: '', quantidadePorPeriodo: 1, periodo: 'mensal', diasDoMes: [1], mesDoPeriodo: 1 });
       carregar();
     } catch (e: any) {
       showError(e.message ?? 'Não foi possível salvar a cota incluída');
@@ -405,16 +424,24 @@ function SecaoConsultasIncluidas({ planoId }: { planoId: string }) {
 
         {periodoEscolhido !== 'semanal' && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Dia do mês</Label>
-              <Input
-                type="number"
-                step="1"
-                min="1"
-                max="31"
-                {...register('diaDoMes', { required: true, valueAsNumber: true, min: 1, max: 31 })}
-              />
-              {errors.diaDoMes && <p className="text-xs text-destructive">Entre 1 e 31</p>}
+            <div className="space-y-1.5 sm:col-span-3">
+              <Label className="text-xs">
+                {quantidadeEscolhida > 1 ? `Dias do mês (1 por unidade de quantidade, sem repetir)` : 'Dia do mês'}
+              </Label>
+              <div className="flex flex-wrap gap-2">
+                {Array.from({ length: Math.max(1, Number(quantidadeEscolhida) || 1) }, (_, i) => i).map((i) => (
+                  <Input
+                    key={i}
+                    type="number"
+                    step="1"
+                    min="1"
+                    max="31"
+                    className="w-24"
+                    {...register(`diasDoMes.${i}` as const, { required: true, valueAsNumber: true, min: 1, max: 31 })}
+                  />
+                ))}
+              </div>
+              {errors.diasDoMes && <p className="text-xs text-destructive">Cada dia precisa estar entre 1 e 31, sem repetir</p>}
             </div>
             {mesesPorCicloEscolhido && (
               <div className="space-y-1.5 sm:col-span-2">
@@ -464,9 +491,9 @@ function SecaoConsultasIncluidas({ planoId }: { planoId: string }) {
             <li key={item.idSistema} className="flex items-center justify-between rounded-md border px-3 py-1.5 text-sm">
               <span>
                 <span className="font-mono">{item.idSistema}</span> -- {item.quantidadePorPeriodo}x por {ROTULOS_PERIODO[item.periodo as DadosNovaConsultaIncluida['periodo']] ?? item.periodo}
-                {item.diaDoMes && (
+                {item.diasDoMes?.length > 0 && (
                   <>
-                    {' '}-- dia {item.diaDoMes}
+                    {' '}-- dia{item.diasDoMes.length > 1 ? 's' : ''} {item.diasDoMes.join(', ')}
                     {item.mesDoPeriodo && ` (${rotuloMesDoPeriodo(item.periodo, item.mesDoPeriodo)})`}
                   </>
                 )}
