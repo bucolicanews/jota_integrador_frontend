@@ -157,8 +157,11 @@ export default function ContabilCreditos() {
   const location = useLocation();
   // Admin clicando "Créditos" num contador específico (tela Contadores) navega pra cá com
   // ?contadorId= -- esse modo ignora a empresa ativa da própria sessão do admin (ele não
-  // tem carteira) e dá acesso a DUAS carteiras independentes daquele contador: a dele
-  // próprio (carteira_abaAtiva 'contador') e a de cada empresa da carteira dele ('empresas').
+  // tem carteira) e dá acesso a DUAS abas daquele contador: a carteira dele mesmo
+  // ('contador' -- saldo da empresa interna dele, gastável em SERPRO igual qualquer
+  // empresa) e a de cada empresa da carteira dele ('empresas'). Não é um saldo à parte --
+  // "carteira do contador" é só um atalho pra creditar/debitar a empresa interna sem
+  // precisar navegar até ela.
   const contadorIdConsulta = searchParams.get('contadorId');
   const nomeContadorConsulta = location.state?.nomeContador;
   // Contador logado na própria sessão (sem ?contadorId=, veio direto do menu) também tem
