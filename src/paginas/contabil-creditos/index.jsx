@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
+import { useAutenticacao } from '../../hooks/useAutenticacao';
 import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
 import { creditarManualmente, debitarManualmente, listarMovimentosCreditos, obterSaldoCreditos } from '../../servicos/creditos';
 import {
@@ -150,7 +151,8 @@ function PainelCarteira({ saldo, movimentos, carregando, ehPlataforma, aoCredita
 }
 
 export default function ContabilCreditos() {
-  const { empresaId: empresaIdSessao, empresaAtiva, ehPlataforma, precisaSelecionarEmpresa } = useEmpresaAtiva();
+  const { usuario } = useAutenticacao();
+  const { empresaId: empresaIdSessao, empresaAtiva, ehContador, ehPlataforma, precisaSelecionarEmpresa } = useEmpresaAtiva();
   const [searchParams] = useSearchParams();
   const location = useLocation();
   // Admin clicando "Créditos" num contador específico (tela Contadores) navega pra cá com
@@ -159,8 +161,13 @@ export default function ContabilCreditos() {
   // próprio (carteira_abaAtiva 'contador') e a de cada empresa da carteira dele ('empresas').
   const contadorIdConsulta = searchParams.get('contadorId');
   const nomeContadorConsulta = location.state?.nomeContador;
+  // Contador logado na própria sessão (sem ?contadorId=, veio direto do menu) também tem
+  // carteira própria pra ver -- mesmo bug relatado em produção 2026-12-20: admin creditou
+  // no contador, mas a tela só expunha a aba "carteira do contador" na visão de impersonar
+  // (admin com ?contadorId=), nunca na visão normal do contador logado.
+  const contadorIdAlvo = contadorIdConsulta || (ehContador ? usuario?.contadorId : null);
 
-  const [abaAtiva, setAbaAtiva] = useState('empresas'); // 'empresas' | 'contador' -- só existe quando contadorIdConsulta
+  const [abaAtiva, setAbaAtiva] = useState('empresas'); // 'empresas' | 'contador' -- só existe quando contadorIdAlvo
 
   const [carteiraContador, setCarteiraContador] = useState(null);
   const [empresaSelecionadaId, setEmpresaSelecionadaId] = useState(null);
@@ -213,8 +220,8 @@ export default function ContabilCreditos() {
     setCarregandoContador(true);
     try {
       const [dadosSaldo, dadosMovimentos] = await Promise.all([
-        obterSaldoCreditosContador(contadorIdConsulta),
-        listarMovimentosCreditosContador(contadorIdConsulta),
+        obterSaldoCreditosContador(contadorIdAlvo),
+        listarMovimentosCreditosContador(contadorIdAlvo),
       ]);
       setSaldoContador(dadosSaldo.saldo);
       setMovimentosContador(dadosMovimentos);
@@ -227,9 +234,9 @@ export default function ContabilCreditos() {
   }
 
   useEffect(() => {
-    if (contadorIdConsulta && abaAtiva === 'contador') carregarContador();
+    if (contadorIdAlvo && abaAtiva === 'contador') carregarContador();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contadorIdConsulta, abaAtiva]);
+  }, [contadorIdAlvo, abaAtiva]);
 
   const empresaSelecionada = contadorIdConsulta
     ? carteiraContador?.find((e) => e.id === empresaSelecionadaId)
@@ -245,26 +252,26 @@ export default function ContabilCreditos() {
             : empresaSelecionada?.razaoSocial ? ` — ${empresaSelecionada.razaoSocial}` : ''}
         </h1>
 
-        {contadorIdConsulta && (
+        {contadorIdAlvo && (
           <div className="mb-4 flex gap-2 border-b border-gray-200">
             <button
               type="button"
               onClick={() => setAbaAtiva('empresas')}
               className={`border-b-2 px-3 py-2 text-sm font-medium ${abaAtiva === 'empresas' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
             >
-              Empresas da carteira
+              {contadorIdConsulta ? 'Empresas da carteira' : 'Minhas empresas'}
             </button>
             <button
               type="button"
               onClick={() => setAbaAtiva('contador')}
               className={`border-b-2 px-3 py-2 text-sm font-medium ${abaAtiva === 'contador' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
             >
-              Carteira do contador
+              {contadorIdConsulta ? 'Carteira do contador' : 'Minha carteira'}
             </button>
           </div>
         )}
 
-        {abaAtiva === 'contador' ? (
+        {abaAtiva === 'contador' && contadorIdAlvo ? (
           <>
             {erroContador && <p className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{erroContador}</p>}
             <PainelCarteira
@@ -272,8 +279,8 @@ export default function ContabilCreditos() {
               movimentos={movimentosContador}
               carregando={carregandoContador}
               ehPlataforma={ehPlataforma}
-              aoCreditar={(dados) => creditarContadorManualmente(contadorIdConsulta, dados)}
-              aoDebitar={(dados) => debitarContadorManualmente(contadorIdConsulta, dados)}
+              aoCreditar={(dados) => creditarContadorManualmente(contadorIdAlvo, dados)}
+              aoDebitar={(dados) => debitarContadorManualmente(contadorIdAlvo, dados)}
               aoConcluir={carregarContador}
             />
           </>
