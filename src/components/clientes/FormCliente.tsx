@@ -17,7 +17,8 @@ function formatarCep(valor: string) {
 }
 
 interface Cliente {
-  id: string;
+  // Ausente = só prefill (criação nova), nunca edição -- ver isEditing abaixo.
+  id?: string;
   nome: string;
   razaoSocial: string | null;
   documento: string | null;
@@ -54,7 +55,9 @@ interface FormClienteProps {
 }
 
 export default function FormCliente({ empresaId, clienteInicial, onSaveComplete }: FormClienteProps) {
-  const isEditing = !!clienteInicial;
+  // clienteInicial sem `id` é só prefill (ex: "virar cliente" a partir de uma empresa já
+  // cadastrada, ver ContabilEmpresas) -- continua criando um cliente novo, não editando.
+  const isEditing = !!clienteInicial?.id;
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
@@ -138,7 +141,7 @@ export default function FormCliente({ empresaId, clienteInicial, onSaveComplete 
       estado: dados.estado || null,
     };
     try {
-      if (isEditing) {
+      if (isEditing && clienteInicial?.id) {
         await atualizarCliente(empresaId, clienteInicial.id, payload);
         showSuccess('Cliente atualizado com sucesso.');
         onSaveComplete({ ...clienteInicial, ...payload });

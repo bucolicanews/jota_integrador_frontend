@@ -4,8 +4,10 @@ import { useSelector } from 'react-redux';
 import { PAPEIS_PLATAFORMA } from '../../componentes/contabil/CabecalhoContabil';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
 import ModalCadastrarEmpresa from '../../components/empresas/ModalCadastrarEmpresa';
+import FormCliente from '../../components/clientes/FormCliente';
 import { bloquearEmpresa, desbloquearEmpresa, listarEmpresas } from '../../servicos/empresas';
 import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
+import { showSuccess } from '../../utils/toast';
 
 const ROTULO_MODO_ACESSO = {
   procuracao: 'Procuração',
@@ -32,7 +34,7 @@ function BadgeStatus({ bloqueado }) {
  * em vez de deixar rolar, e mesmo com scroll a UX de arrastar tabela é ruim -- cartão
  * empilhado é o padrão do projeto pra isso (ver feedback_mobile_forms_pattern).
  */
-function CardEmpresa({ empresa, onAbrir, onEditar, onEditarPlano, onAbrirPainel, onBloquear, onDesbloquear, processando }) {
+function CardEmpresa({ empresa, onAbrir, onEditar, onEditarPlano, onAbrirPainel, onBloquear, onDesbloquear, onVirarCliente, processando }) {
   return (
     <div
       role="button"
@@ -88,6 +90,14 @@ function CardEmpresa({ empresa, onAbrir, onEditar, onEditarPlano, onAbrirPainel,
           className="rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
         >
           Editar Plano
+        </button>
+        <button
+          type="button"
+          onClick={(e) => onVirarCliente(e, empresa)}
+          title="Cadastra esta empresa como cliente, pra poder gerar contrato pra ela"
+          className="rounded-md border border-purple-300 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
+        >
+          Virar cliente
         </button>
         <button
           type="button"
@@ -161,13 +171,14 @@ export default function ContabilEmpresas() {
   const navegar = useNavigate();
   const { usuario } = useSelector((state) => state.autenticacao);
   const ehPlataforma = PAPEIS_PLATAFORMA.includes(usuario?.papel);
-  const { selecionarEmpresa } = useEmpresaAtiva();
+  const { empresaId, selecionarEmpresa } = useEmpresaAtiva();
   const [empresas, setEmpresas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(null);
   const [busca, setBusca] = useState('');
   const [modalAberto, setModalAberto] = useState(false);
   const [empresaParaBloquear, setEmpresaParaBloquear] = useState(null);
+  const [empresaParaVirarCliente, setEmpresaParaVirarCliente] = useState(null);
   const [acaoEmAndamento, setAcaoEmAndamento] = useState(null);
 
   async function carregar() {
@@ -235,6 +246,14 @@ export default function ContabilEmpresas() {
     navegar('/contabil/assinatura');
   }
 
+  // "Virar cliente" -- mesma ponte de Clientes.tsx (promover a empresa), só invertida:
+  // prefila o cadastro de cliente com os dados da empresa, pra poder gerar contrato pra
+  // ela (contratos só escolhem entre clientes, não empresas da carteira).
+  function aoClicarVirarCliente(evento, empresa) {
+    evento.stopPropagation();
+    setEmpresaParaVirarCliente(empresa);
+  }
+
   async function aoDesbloquear(evento, empresa) {
     evento.stopPropagation();
     if (!window.confirm(`Desbloquear ${empresa.razaoSocial}?`)) return;
@@ -296,6 +315,7 @@ export default function ContabilEmpresas() {
                   onEditar={aoClicarEditar}
                   onEditarPlano={aoClicarEditarPlano}
                   onAbrirPainel={aoAbrirPainel}
+                  onVirarCliente={aoClicarVirarCliente}
                   onBloquear={(evento, empresa) => {
                     evento.stopPropagation();
                     setEmpresaParaBloquear(empresa);
@@ -377,6 +397,14 @@ export default function ContabilEmpresas() {
                         </button>
                         <button
                           type="button"
+                          onClick={(evento) => aoClicarVirarCliente(evento, empresa)}
+                          title="Cadastra esta empresa como cliente, pra poder gerar contrato pra ela"
+                          className="rounded-md border border-purple-300 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
+                        >
+                          Virar cliente
+                        </button>
+                        <button
+                          type="button"
                           onClick={(evento) => aoAbrirPainel(evento, empresa)}
                           title="Ir direto pro painel desta empresa (Lançamentos, Plano de Contas, etc.)"
                           className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
@@ -412,6 +440,36 @@ export default function ContabilEmpresas() {
             carregar();
           }}
         />
+      )}
+
+      {empresaParaVirarCliente && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-6 shadow-xl md:max-w-[70%]">
+            <h2 className="mb-4 text-lg font-semibold text-gray-900">
+              Virar cliente -- {empresaParaVirarCliente.razaoSocial}
+            </h2>
+            <FormCliente
+              empresaId={empresaId}
+              clienteInicial={{
+                nome: empresaParaVirarCliente.razaoSocial,
+                razaoSocial: empresaParaVirarCliente.razaoSocial,
+                documento: empresaParaVirarCliente.cnpj,
+                email: empresaParaVirarCliente.emailLogin ?? null,
+              }}
+              onSaveComplete={() => {
+                setEmpresaParaVirarCliente(null);
+                showSuccess('Agora dá pra gerar contrato pra essa empresa em Clientes.');
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setEmpresaParaVirarCliente(null)}
+              className="mt-3 w-full rounded-md border border-gray-200 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
       )}
     </LayoutPrincipal>
   );
