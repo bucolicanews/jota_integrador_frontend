@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Bell, Coins, LogOut, Menu, Settings, User, UserCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
@@ -143,6 +143,10 @@ export default function Header() {
   // então o indicador nunca aparece pra esse papel.
   const mostrarIndicadorCreditos = Boolean(empresaId) && !ehPlataforma;
   const dispatch = useDispatch();
+  const { pathname } = useLocation();
+  // "Empresas (todas)" já lista o sistema inteiro com filtro próprio -- o seletor de
+  // empresa ativa do Header não tem função ali (nenhuma ação da tela depende dele).
+  const ocultarSeletorEmpresa = pathname === '/contabil/empresas-todas';
 
   // Filtro por contador no seletor de empresa do admin -- carteira da plataforma é o
   // sistema inteiro (listarTodas), fica grande rápido com mais de um contador/cliente.
@@ -266,7 +270,7 @@ export default function Header() {
           os ícones na mesma linha e estourava a tela no mobile (bug real, contador logado).
           Admin (ehPlataforma) ganha o mesmo seletor (2026-12-21) -- carteira é o sistema
           inteiro (listarTodas), por isso o filtro por contador ao lado. */}
-      {(ehContador || ehPlataforma) && (
+      {(ehContador || ehPlataforma) && !ocultarSeletorEmpresa && (
         <div className="space-y-1.5 border-t px-5 py-2">
           {ehPlataforma && (
             <select

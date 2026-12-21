@@ -222,14 +222,12 @@ export default function ContabilAdminEmpresas() {
   async function carregar() {
     setCarregando(true);
     try {
-      const dadosContadores = await listarContadores();
+      const [dadosContadores, todasEmpresas] = await Promise.all([listarContadores(), listarEmpresas()]);
       setContadores(dadosContadores);
-      // Não existe endpoint "listar todas as empresas" -- agrega por contador (carteira é pequena por
-      // enquanto; se crescer muito, isso vira o motivo real pra pedir um endpoint agregado no backend).
-      const listasPorContador = await Promise.all(
-        dadosContadores.map((contador) => listarEmpresas(contador.id)),
-      );
-      setEmpresas(listasPorContador.flat());
+      // listarEmpresas() sem contadorId devolve TODAS as empresas do sistema (qualquer tipo/contador,
+      // 2026-12-21) -- essa tela só gerencia empresa-cliente (Bloquear/Créditos não fazem sentido pra
+      // interna_contador/interna_plataforma), então filtra aqui, igual o listarPorContador fazia antes.
+      setEmpresas(todasEmpresas.filter((empresa) => empresa.tipo === 'cliente'));
       setErro(null);
     } catch (erroRequisicao) {
       setErro(erroRequisicao.message);
