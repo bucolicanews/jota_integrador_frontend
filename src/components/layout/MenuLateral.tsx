@@ -113,7 +113,12 @@ const SECOES_MENU: SecaoMenu[] = [
       // Módulos quebrados (2026-12-18) -- plano "MEI básico" libera CCMEI + PGMEI + Caixa
       // Postal; Declaração Anual (DASN-SIMEI) e Parcelamento só entram com fiscal_completo.
       { nome: 'CCMEI', caminho: '/ccmei', icone: FileCheck2, modulo: 'fiscal_basico', recurso: 'ccmei' },
-      { nome: 'DAS do MEI', caminho: '/mei/das', icone: ReceiptText, modulo: 'fiscal_pgmei', recurso: 'das' },
+      // Mesma tela /das do Simples Nacional (2026-12-21) -- lista mês a mês, sincroniza,
+      // PDF, 2ª via e status pago/vencido já funcionam pros dois regimes (ver Das.tsx).
+      { nome: 'DAS', caminho: '/das', icone: ReceiptText, modulo: 'fiscal_pgmei', recurso: 'das' },
+      // Benefício (ATUBENEFICIO23) e Dívida Ativa (DIVIDAATIVA24) -- ferramentas por
+      // ano/período, não cabem na tabela mês a mês de /das (MeiDas.tsx).
+      { nome: 'Benefício e Dívida Ativa', caminho: '/mei/das', icone: HandCoins, modulo: 'fiscal_pgmei', recurso: 'das' },
       { nome: 'Declaração Anual', caminho: '/mei/declaracao-anual', icone: FileSignature, modulo: 'fiscal_completo', recurso: 'das' },
       { nome: 'Parcelamento', caminho: '/mei/parcelamento', icone: HandCoins, modulo: 'fiscal_completo', recurso: 'das' },
     ],

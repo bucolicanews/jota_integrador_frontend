@@ -26,8 +26,10 @@ export const estimarSincronizacaoDas = (empresaId, filtro = {}) => {
   return api.get(`${base(empresaId)}/sincronizar/estimativa${qs ? `?${qs}` : ''}`);
 };
 
-// Boleto real (código de barras), só Simples Nacional -- sempre gera de novo no SERPRO
-// (valor muda com juros/multa se vencido), diferente de obterUrlPdfDas (o Extrato, cacheado).
+// Boleto real -- sempre gera de novo no SERPRO (valor muda com juros/multa se vencido),
+// diferente de obterUrlPdfDas (o Extrato, cacheado). Simples Nacional devolve
+// { tipo: 'pdf', url, expiraEmSegundos }; MEI devolve { tipo: 'codigo_barras',
+// codigoDeBarras, numeroDocumento, vencimento, valorTotal } -- SERPRO não gera PDF pro MEI.
 // dataConsolidacao (AAAA-MM-DD, opcional) é até quando o boleto fica válido pra pagar --
 // SERPRO exige estritamente futura.
 export const gerarSegundaViaDas = (empresaId, dasId, dataConsolidacao) =>

@@ -8,18 +8,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
-import { atualizarBeneficioMei, consultarDividaAtivaMei, gerarDasCodigoBarrasMei, listarHistoricoConsultaDas } from '../servicos/das';
+import { atualizarBeneficioMei, consultarDividaAtivaMei, listarHistoricoConsultaDas } from '../servicos/das';
 import { obterEmpresa } from '../servicos/empresas';
 import { executarComAvisoDeCredito } from '../servicos/creditos';
 import { showError, showSuccess } from '../utils/toast';
 
-const mesAtual = () => new Date().toISOString().slice(0, 7).replace('-', '');
 const anoAtual = () => String(new Date().getFullYear());
+const mesAtual = () => new Date().toISOString().slice(0, 7).replace('-', '');
 const formatarDataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR');
 
-const ID_SERVICO = { codigoBarras: 'GERARDASCODBARRA22', beneficio: 'ATUBENEFICIO23', dividaAtiva: 'DIVIDAATIVA24' };
+const ID_SERVICO = { beneficio: 'ATUBENEFICIO23', dividaAtiva: 'DIVIDAATIVA24' };
 
-/** Ferramentas DAS do MEI (PGMEI) -- código de barras, benefício por período e dívida ativa. Módulo MEI, só aparece pra empresa regime MEI. */
+/**
+ * Ferramentas do MEI por ano/período (benefício e dívida ativa) -- não cabem na tabela
+ * mês a mês de DAS (que é a mesma /das do Simples Nacional, ver Das.tsx e MenuLateral.tsx,
+ * 2026-12-21). Módulo MEI, só aparece pra empresa regime MEI.
+ */
 export default function MeiDas() {
   const { empresaId, ehContador, ehPlataforma } = useEmpresaAtiva();
   const podeVerCredito = ehContador || ehPlataforma;
@@ -36,30 +40,6 @@ export default function MeiDas() {
       .catch(() => setNaoAplicavel(false))
       .finally(() => setCarregandoRegime(false));
   }, [empresaId]);
-
-  // -- GERARDASCODBARRA22 --
-  const [periodoCodBarras, setPeriodoCodBarras] = useState(mesAtual());
-  const [gerandoCodBarras, setGerandoCodBarras] = useState(false);
-  const [historicoCodBarras, setHistoricoCodBarras] = useState<any[]>([]);
-
-  useEffect(() => {
-    if (!empresaId) return;
-    listarHistoricoConsultaDas(empresaId, ID_SERVICO.codigoBarras).then(setHistoricoCodBarras).catch(() => setHistoricoCodBarras([]));
-  }, [empresaId]);
-
-  async function gerarCodigoBarras() {
-    if (!empresaId) return;
-    setGerandoCodBarras(true);
-    try {
-      const { resultado: registro, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () => gerarDasCodigoBarrasMei(empresaId, periodoCodBarras));
-      setHistoricoCodBarras((atual) => [registro, ...atual]);
-      if (podeVerCredito) showSuccess(gasto > 0 ? `Gastou ${gasto} crédito(s). Saldo atual: ${saldo}.` : `Saldo atual: ${saldo}.`);
-    } catch (erro: any) {
-      showError(erro.message ?? 'Não foi possível gerar o DAS');
-    } finally {
-      setGerandoCodBarras(false);
-    }
-  }
 
   // -- ATUBENEFICIO23 --
   const [anoBeneficio, setAnoBeneficio] = useState(anoAtual());
@@ -128,7 +108,7 @@ export default function MeiDas() {
   return (
     <LayoutPrincipal>
       <h1 className="mb-4 flex items-center text-2xl font-bold md:text-3xl">
-        <ReceiptText className="mr-2 h-6 w-6" /> DAS do MEI
+        <ReceiptText className="mr-2 h-6 w-6" /> Benefício e Dívida Ativa
       </h1>
 
       {carregandoRegime ? (
@@ -138,11 +118,8 @@ export default function MeiDas() {
       ) : naoAplicavel ? (
         <p className="text-sm text-muted-foreground">Este módulo é aplicável apenas a empresas MEI.</p>
       ) : (
-      <Tabs defaultValue="codigo-barras" className="w-full">
+      <Tabs defaultValue="beneficio" className="w-full">
         <TabsList className="flex h-auto w-full flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-start">
-          <TabsTrigger value="codigo-barras" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
-            Código de barras
-          </TabsTrigger>
           <TabsTrigger value="beneficio" className="w-[95%] text-foreground/75 data-[state=active]:text-foreground sm:w-auto">
             Benefício
           </TabsTrigger>
@@ -150,39 +127,6 @@ export default function MeiDas() {
             Dívida Ativa
           </TabsTrigger>
         </TabsList>
-
-        <TabsContent value="codigo-barras">
-          <Card className="mt-4 max-w-2xl">
-            <CardContent className="space-y-3 p-6">
-              <p className="text-sm text-muted-foreground">
-                Gera o DAS do MEI só com código de barras (sem PDF) -- sempre consulta o SERPRO de novo, nunca cacheado.
-              </p>
-              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
-                <div>
-                  <Label htmlFor="periodo-cod-barras">Período (AAAAMM)</Label>
-                  <Input id="periodo-cod-barras" value={periodoCodBarras} onChange={(e) => setPeriodoCodBarras(e.target.value)} className="w-32" />
-                </div>
-                <Button onClick={gerarCodigoBarras} disabled={gerandoCodBarras} className="w-full sm:w-auto">
-                  {gerandoCodBarras ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  Gerar
-                </Button>
-              </div>
-              {historicoCodBarras.length > 0 && (
-                <div className="space-y-2 pt-2">
-                  <p className="text-xs font-medium text-muted-foreground">Já gerados</p>
-                  {historicoCodBarras.map((item) => (
-                    <div key={item.id} className="min-w-0 space-y-1 rounded-md border p-3 text-sm">
-                      <p className="text-xs text-muted-foreground">{formatarDataHora(item.criadoEm)}</p>
-                      <p><span className="font-medium">Vencimento:</span> {item.resultado.dataVencimento ?? '-'}</p>
-                      <p><span className="font-medium">Valor total:</span> {item.resultado.valorTotal ?? '-'}</p>
-                      <p className="break-all font-mono text-xs">{(item.resultado.codigoDeBarras ?? []).join(' ')}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
 
         <TabsContent value="beneficio">
           <Card className="mt-4 max-w-2xl">

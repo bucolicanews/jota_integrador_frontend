@@ -91,8 +91,11 @@ export default function Das() {
   const [baixandoReciboId, setBaixandoReciboId] = useState<string | null>(null);
   const [baixandoDeclaracaoId, setBaixandoDeclaracaoId] = useState<string | null>(null);
   const [gerandoSegundaViaId, setGerandoSegundaViaId] = useState<string | null>(null);
-  const [dialogSegundaVia, setDialogSegundaVia] = useState<{ dasId: string; competencia: string } | null>(null);
+  const [dialogSegundaVia, setDialogSegundaVia] = useState<{ dasId: string; competencia: string; regime: string } | null>(null);
   const [dataConsolidacao, setDataConsolidacao] = useState('');
+  // Resultado da 2ª via do MEI (GERARDASCODBARRA22) -- diferente de Simples Nacional, SERPRO
+  // não devolve PDF pro MEI, só o boleto estruturado (código de barras pra copiar/colar).
+  const [codigoBarrasGerado, setCodigoBarrasGerado] = useState<{ competencia: string; codigoDeBarras: string[]; numeroDocumento: string | null; vencimento: string | null; valorTotal: number | null } | null>(null);
   // Guarda de regime vem do próprio backend (400 se a empresa não for MEI/Simples
   // Nacional) -- evita uma chamada extra só pra checar `regimeTributario` antes.
   const [naoAplicavel, setNaoAplicavel] = useState(false);
@@ -289,31 +292,42 @@ export default function Das() {
 
   /** Abre o diálogo pra escolher até quando o boleto fica válido pra pagar -- default fim do mês, pra não precisar reemitir toda hora um DAS vencido. */
   function abrirDialogSegundaVia(item: any) {
-    setDialogSegundaVia({ dasId: item.id, competencia: item.competencia });
+    setDialogSegundaVia({ dasId: item.id, competencia: item.competencia, regime: item.regime });
     setDataConsolidacao(dataSugeridaIso());
   }
 
   /**
-   * Boleto real (código de barras) -- sempre gera de novo no SERPRO, por isso tem o próprio loading separado do "Relatório".
-   * Abre a aba ANTES do await -- `window.open` depois de uma espera assíncrona perde a
-   * associação com o clique do usuário e o Chrome bloqueia o popup sem avisar nada.
-   * NUNCA passar "noopener" nesta chamada inicial -- por spec, `window.open` com noopener
-   * sempre devolve null, e sem a referência não tem como navegar a aba depois (bug real:
-   * abria about:blank e nunca saía disso). `aba.opener = null` depois consegue o mesmo
-   * efeito de segurança (a página aberta não acessa o opener) sem perder a referência local.
+   * Sempre gera de novo no SERPRO, por isso tem o próprio loading separado do "Relatório".
+   * Simples Nacional devolve PDF (abre numa aba -- pré-aberta ANTES do await, porque
+   * `window.open` depois de uma espera assíncrona perde a associação com o clique do
+   * usuário e o Chrome bloqueia o popup sem avisar nada; NUNCA passar "noopener" nessa
+   * chamada inicial, por spec sempre devolve null e perde a referência pra navegar depois
+   * -- `aba.opener = null` consegue o mesmo efeito de segurança sem perder a referência).
+   * MEI não tem PDF (GERARDASCODBARRA22 só devolve o boleto estruturado) -- mostra o
+   * código de barras num diálogo próprio em vez de abrir aba.
    */
   async function gerarSegundaVia() {
     if (!empresaId || !dialogSegundaVia) return;
-    const { dasId } = dialogSegundaVia;
-    const aba = window.open('', '_blank');
+    const { dasId, competencia, regime } = dialogSegundaVia;
+    const aba = regime === 'simples_nacional' ? window.open('', '_blank') : null;
     if (aba) aba.opener = null;
     setGerandoSegundaViaId(dasId);
     try {
       const { resultado, gasto, saldo } = await executarComAvisoDeCredito(empresaId, () =>
         gerarSegundaViaDas(empresaId, dasId, dataConsolidacao),
       );
-      if (aba) aba.location.href = resultado.url;
-      else window.open(resultado.url, '_blank', 'noopener,noreferrer');
+      if (resultado.tipo === 'pdf') {
+        if (aba) aba.location.href = resultado.url;
+        else window.open(resultado.url, '_blank', 'noopener,noreferrer');
+      } else {
+        setCodigoBarrasGerado({
+          competencia,
+          codigoDeBarras: resultado.codigoDeBarras,
+          numeroDocumento: resultado.numeroDocumento,
+          vencimento: resultado.vencimento,
+          valorTotal: resultado.valorTotal,
+        });
+      }
       setDialogSegundaVia(null);
       carregar();
       if (podeVerCredito) {
@@ -324,6 +338,16 @@ export default function Das() {
       showError(erro.message ?? 'Não foi possível gerar a 2ª via do DAS');
     } finally {
       setGerandoSegundaViaId(null);
+    }
+  }
+
+  async function copiarCodigoBarras() {
+    if (!codigoBarrasGerado) return;
+    try {
+      await navigator.clipboard.writeText(codigoBarrasGerado.codigoDeBarras.join(''));
+      showSuccess('Código de barras copiado.');
+    } catch {
+      showError('Não foi possível copiar -- selecione o texto manualmente.');
     }
   }
 
@@ -577,24 +601,22 @@ export default function Das() {
                                 )}
                               </Button>
                             )}
-                            {item.regime === 'simples_nacional' && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={gerandoSegundaViaId === item.id}
-                                onClick={() => abrirDialogSegundaVia(item)}
-                                title="Gera o boleto real (código de barras) com o valor atualizado -- inclui juros/multa se estiver vencido. Sempre gasta crédito de novo (valor muda com o tempo)."
-                              >
-                                {gerandoSegundaViaId === item.id ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <>
-                                    <DollarSign className="mr-1 h-3 w-3" />
-                                    2ª via
-                                  </>
-                                )}
-                              </Button>
-                            )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={gerandoSegundaViaId === item.id}
+                              onClick={() => abrirDialogSegundaVia(item)}
+                              title="Gera o boleto real com o valor atualizado -- inclui juros/multa se estiver vencido. Sempre gasta crédito de novo (valor muda com o tempo)."
+                            >
+                              {gerandoSegundaViaId === item.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <>
+                                  <DollarSign className="mr-1 h-3 w-3" />
+                                  2ª via
+                                </>
+                              )}
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -630,6 +652,30 @@ export default function Das() {
           <Button onClick={gerarSegundaVia} disabled={!dataConsolidacao || gerandoSegundaViaId === dialogSegundaVia?.dasId} className="w-full">
             {gerandoSegundaViaId === dialogSegundaVia?.dasId ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Gerar 2ª via'}
           </Button>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!codigoBarrasGerado} onOpenChange={(aberto) => !aberto && setCodigoBarrasGerado(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>2ª via -- {codigoBarrasGerado ? formatarCompetencia(codigoBarrasGerado.competencia) : ''}</DialogTitle>
+          </DialogHeader>
+          {codigoBarrasGerado && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                SERPRO não gera PDF pro DAS do MEI -- use o código de barras abaixo no app do seu banco.
+              </p>
+              <div className="space-y-1">
+                <p className="text-sm"><span className="font-medium">Vencimento:</span> {formatarData(codigoBarrasGerado.vencimento ?? '')}</p>
+                <p className="text-sm"><span className="font-medium">Valor total:</span> {formatarMoeda(codigoBarrasGerado.valorTotal)}</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Código de barras</Label>
+                <Input readOnly value={codigoBarrasGerado.codigoDeBarras.join(' ')} className="font-mono text-xs" />
+              </div>
+              <Button onClick={copiarCodigoBarras} className="w-full">Copiar código de barras</Button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
