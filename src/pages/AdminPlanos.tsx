@@ -21,9 +21,92 @@ import {
   removerConsultaIncluida,
 } from '../servicos/planos';
 import { listarCatalogoPermissoes } from '../servicos/usuarios';
+import { obterEmpresaInterna } from '../servicos/empresas';
+import { listarPlanosRevendaCreditos, criarPlanoRevendaCredito, atualizarPlanoRevendaCredito } from '../servicos/assinatura';
 import { MODULOS_DISPONIVEIS } from '../constantes/modulosLicenciaveis';
 import { SISTEMAS_SERPRO } from '../constantes/sistemasSerpro';
 import { showError, showSuccess } from '../utils/toast';
+
+/**
+ * Plano de revenda do contador INTERNO da plataforma (interna_plataforma, resolvido via
+ * obterEmpresaInterna) -- mesmo mecanismo de contadores/:id/planos-revenda-creditos que
+ * qualquer contador usa pra precificar pros próprios clientes, aqui reaproveitado pra
+ * plataforma vender direto (sem contador no meio) pras empresas da própria carteira interna.
+ * Backend já trata plataforma como dono de qualquer contadorId (PlanosRevendaCreditosController.exigirPosse),
+ * não precisou de endpoint novo.
+ */
+function DialogVendaDireta({ plano, contadorId, planoRevenda, aberto, onFechar, onSalvo }: {
+  plano: any;
+  contadorId: string | null;
+  planoRevenda: any | null;
+  aberto: boolean;
+  onFechar: () => void;
+  onSalvo: () => void;
+}) {
+  const [valorVenda, setValorVenda] = useState('');
+  const [nome, setNome] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    if (!aberto) return;
+    setValorVenda(planoRevenda ? String(planoRevenda.valorVenda) : String(plano?.preco ?? ''));
+    setNome(planoRevenda?.nome ?? '');
+  }, [aberto, planoRevenda, plano]);
+
+  async function aoSalvar() {
+    if (!contadorId) return;
+    const valor = Number(valorVenda.replace(',', '.'));
+    if (!valor || valor <= 0) {
+      showError('Informe um valor de venda válido');
+      return;
+    }
+    setSalvando(true);
+    try {
+      if (planoRevenda) {
+        await atualizarPlanoRevendaCredito(contadorId, planoRevenda.id, { nome: nome || null, valorVenda: valor });
+      } else {
+        await criarPlanoRevendaCredito(contadorId, { planoId: plano.id, nome: nome || null, valorVenda: valor });
+      }
+      showSuccess('Preço de venda direta salvo.');
+      onSalvo();
+    } catch (e: any) {
+      showError(e.message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <Dialog open={aberto} onOpenChange={(v) => !v && onFechar()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Venda direta da plataforma -- {plano?.nome}</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          Preço que a própria plataforma cobra, sem passar por nenhum contador -- só vale pras empresas da carteira
+          interna (contador interna_plataforma). Deixe em branco / remova o plano de revenda pra não vender direto.
+        </p>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label>Nome de exibição (opcional)</Label>
+            <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={plano?.nome} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Valor de venda *</Label>
+            <Input value={valorVenda} onChange={(e) => setValorVenda(e.target.value)} placeholder="0,00" />
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" onClick={onFechar}>Cancelar</Button>
+          <Button onClick={aoSalvar} disabled={salvando}>
+            {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Salvar
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 interface DadosFormulario {
   nome: string;
@@ -521,6 +604,9 @@ export default function AdminPlanos() {
   const [dialogAberto, setDialogAberto] = useState(false);
   const [planoParaEditar, setPlanoParaEditar] = useState<any | null>(null);
   const [processando, setProcessando] = useState<string | null>(null);
+  const [contadorIdPlataforma, setContadorIdPlataforma] = useState<string | null>(null);
+  const [planosRevenda, setPlanosRevenda] = useState<any[]>([]);
+  const [planoParaVenderDireto, setPlanoParaVenderDireto] = useState<any | null>(null);
 
   function carregar() {
     setCarregando(true);
@@ -530,6 +616,22 @@ export default function AdminPlanos() {
       .finally(() => setCarregando(false));
   }
   useEffect(carregar, []);
+
+  useEffect(() => {
+    obterEmpresaInterna()
+      .then((empresa) => setContadorIdPlataforma(empresa.contadorId))
+      .catch(() => setContadorIdPlataforma(null));
+  }, []);
+
+  function carregarPlanosRevenda() {
+    if (!contadorIdPlataforma) return;
+    listarPlanosRevendaCreditos(contadorIdPlataforma)
+      .then(setPlanosRevenda)
+      .catch(() => setPlanosRevenda([]));
+  }
+  useEffect(carregarPlanosRevenda, [contadorIdPlataforma]);
+
+  const planoRevendaPorPlano = (planoId: string) => planosRevenda.find((pr) => pr.planoId === planoId && pr.ativo) ?? null;
 
   async function alternarAtivo(plano: any) {
     setProcessando(plano.id);
@@ -576,13 +678,14 @@ export default function AdminPlanos() {
                     <TableHead className="text-right">Preço</TableHead>
                     <TableHead>Validade</TableHead>
                     <TableHead className="w-[90px]">Status</TableHead>
+                    <TableHead className="text-right">Venda direta (plataforma)</TableHead>
                     <TableHead className="w-[140px] text-right">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {planos.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                      <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                         Nenhum plano cadastrado.
                       </TableCell>
                     </TableRow>
@@ -607,6 +710,13 @@ export default function AdminPlanos() {
                         </TableCell>
                         <TableCell>
                           <Badge variant={p.ativo ? 'success' : 'secondary'}>{p.ativo ? 'Ativo' : 'Inativo'}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button size="sm" variant="ghost" onClick={() => setPlanoParaVenderDireto(p)} disabled={!contadorIdPlataforma}>
+                            {planoRevendaPorPlano(p.id)
+                              ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(planoRevendaPorPlano(p.id).valorVenda)
+                              : 'Configurar'}
+                          </Button>
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
@@ -650,6 +760,18 @@ export default function AdminPlanos() {
           {planoParaEditar && <SecaoConsultasIncluidas planoId={planoParaEditar.id} />}
         </DialogContent>
       </Dialog>
+
+      <DialogVendaDireta
+        plano={planoParaVenderDireto}
+        contadorId={contadorIdPlataforma}
+        planoRevenda={planoParaVenderDireto ? planoRevendaPorPlano(planoParaVenderDireto.id) : null}
+        aberto={!!planoParaVenderDireto}
+        onFechar={() => setPlanoParaVenderDireto(null)}
+        onSalvo={() => {
+          setPlanoParaVenderDireto(null);
+          carregarPlanosRevenda();
+        }}
+      />
     </LayoutPrincipal>
   );
 }
