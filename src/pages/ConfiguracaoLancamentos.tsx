@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, Settings2 } from 'lucide-react';
+import { Loader2, Settings2, Wand2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import SecaoLancamentosDas from '../components/empresas/SecaoLancamentosDas';
 import SecaoLancamentosNotasFiscais from '../components/empresas/SecaoLancamentosNotasFiscais';
@@ -11,8 +11,77 @@ import SecaoLancamentosEsocial from '../components/empresas/SecaoLancamentosEsoc
 import SecaoConfiguracaoContratos from '../components/empresas/SecaoConfiguracaoContratos';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { obterEmpresa } from '../servicos/empresas';
+import { aplicarConfiguracaoLancamentosPadrao } from '../servicos/configuracaoLancamentosPadrao';
+import { showError, showSuccess } from '../utils/toast';
 
 const REGIMES_COM_DAS = ['mei', 'simples_nacional'];
+
+const MODELOS_PLANO_CONTAS = [
+  { valor: 'comercio', rotulo: 'Comércio' },
+  { valor: 'servico', rotulo: 'Serviço' },
+  { valor: 'misto', rotulo: 'Misto (comércio + serviço)' },
+  { valor: 'terceiro_setor', rotulo: 'Terceiro setor' },
+  { valor: 'fabrica', rotulo: 'Fábrica' },
+];
+
+/** Dispara `AplicarConfiguracaoLancamentosPadraoUseCase` (backend) pra empresa já
+ * existente -- mesmo preenchimento automático que roda sozinho ao cadastrar empresa nova,
+ * aqui como ação manual porque não existe campo `planoContasModelo` salvo na empresa (é só
+ * um parâmetro passado na hora da criação). Usuário escolhe o modelo de novo. Idempotente
+ * -- cada `salvar` dos 6 módulos substitui a config inteira, pode rodar várias vezes. */
+function AplicarConfiguracaoPadrao({ empresaId, aoAplicar }: { empresaId: string; aoAplicar: () => void }) {
+  const [modelo, setModelo] = useState('');
+  const [aplicando, setAplicando] = useState(false);
+
+  async function aoClicar() {
+    if (!modelo) return;
+    setAplicando(true);
+    try {
+      await aplicarConfiguracaoLancamentosPadrao(empresaId, modelo);
+      showSuccess('Configuração padrão aplicada. Contas sem correspondência no plano semeado ficaram manuais.');
+      aoAplicar();
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível aplicar a configuração padrão');
+    } finally {
+      setAplicando(false);
+    }
+  }
+
+  return (
+    <div className="mb-4 flex flex-col gap-3 rounded-lg bg-white p-4 shadow sm:flex-row sm:items-center">
+      <Wand2 className="hidden h-5 w-5 flex-shrink-0 text-blue-700 sm:block" />
+      <div className="flex-1">
+        <p className="text-sm font-semibold text-gray-900">Aplicar configuração padrão</p>
+        <p className="text-xs text-muted-foreground">
+          Preenche DAS, notas fiscais, NFS-e, folha, eSocial e contratos de uma vez, usando o mapeamento do modelo de
+          plano de contas escolhido. Substitui a configuração atual de cada módulo.
+        </p>
+      </div>
+      <div className="flex flex-shrink-0 items-center gap-2">
+        <select
+          value={modelo}
+          onChange={(e) => setModelo(e.target.value)}
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+        >
+          <option value="">Modelo do plano de contas...</option>
+          {MODELOS_PLANO_CONTAS.map((m) => (
+            <option key={m.valor} value={m.valor}>
+              {m.rotulo}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={aoClicar}
+          disabled={!modelo || aplicando}
+          className="h-9 whitespace-nowrap rounded-md bg-blue-700 px-3 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+        >
+          {aplicando ? 'Aplicando...' : 'Aplicar'}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** Mesmo bloco de ContabilEmpresaDetalhe (aba "Lançamentos"), versão global -- sem
  * :id na URL, lê a empresa de useEmpresaAtiva() em vez de useParams(). */
@@ -35,6 +104,7 @@ export default function ConfiguracaoLancamentos() {
   const { empresaId, empresaAtiva } = useEmpresaAtiva();
   const [regimeTributario, setRegimeTributario] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [versaoAplicada, setVersaoAplicada] = useState(0);
 
   useEffect(() => {
     if (!empresaId) return;
@@ -62,12 +132,14 @@ export default function ConfiguracaoLancamentos() {
         </p>
       </div>
 
+      <AplicarConfiguracaoPadrao empresaId={empresaId} aoAplicar={() => setVersaoAplicada((v) => v + 1)} />
+
       {carregando ? (
         <div className="flex justify-center py-8">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </div>
       ) : (
-        <div className="space-y-4">
+        <div key={versaoAplicada} className="space-y-4">
           {REGIMES_COM_DAS.includes(regimeTributario ?? '') && (
             <BlocoLancamento titulo="DAS" rota="/das" aoAbrirModulo={aoAbrirModulo}>
               <SecaoLancamentosDas empresaId={empresaId} />
