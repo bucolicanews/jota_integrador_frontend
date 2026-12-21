@@ -100,6 +100,8 @@ export default function Das() {
   // Nacional) -- evita uma chamada extra só pra checar `regimeTributario` antes.
   const [naoAplicavel, setNaoAplicavel] = useState(false);
   const [configAberta, setConfigAberta] = useState(false);
+  const [filtroAno, setFiltroAno] = useState('todos');
+  const [baixaRecolhida, setBaixaRecolhida] = useState(true);
   const [pendenciasBaixa, setPendenciasBaixa] = useState<any[]>([]);
   const [bancos, setBancos] = useState<any[]>([]);
   const [dialogBaixa, setDialogBaixa] = useState<{ dasId: string; competencia: string } | null>(null);
@@ -131,6 +133,10 @@ export default function Das() {
   // Vencido/a vencer sem lançamento de provisão ainda -- normalmente porque a config não
   // existia na hora do sync (nunca bloqueia o sync, só avisa aqui).
   const itensSemProvisao = itens.filter((item) => item.statusApresentacao !== 'pago' && !item.contaPagarProvisaoId);
+
+  // Anos com algum DAS sincronizado, mais recente primeiro -- só pra popular o filtro.
+  const anosDisponiveis = [...new Set(itens.map((item) => item.competencia.slice(0, 4)))].sort().reverse();
+  const itensFiltrados = filtroAno === 'todos' ? itens : itens.filter((item) => item.competencia.slice(0, 4) === filtroAno);
 
   function alternarSelecaoProvisao(id: string) {
     setSelecionadosProvisao((prev) => {
@@ -477,21 +483,46 @@ export default function Das() {
       {pendenciasBaixa.length > 0 && (
         <Card className="mb-6 border-amber-300">
           <CardContent className="space-y-3 p-4">
-            <p className="flex items-center text-sm font-medium text-amber-800">
-              <Landmark className="mr-2 h-4 w-4" /> {pendenciasBaixa.length} DAS pago(s) aguardando baixa contábil
-            </p>
-            {pendenciasBaixa.map((item: any) => (
-              <div key={item.id} className="flex flex-col gap-2 rounded-md border bg-amber-50/50 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="text-sm">
-                  <span className="font-medium">{formatarCompetencia(item.competencia)}</span> -- {formatarMoeda(item.valor)}
+            <button
+              type="button"
+              onClick={() => setBaixaRecolhida((atual) => !atual)}
+              className="flex w-full items-center justify-between text-left text-sm font-medium text-amber-800"
+            >
+              <span className="flex items-center">
+                <Landmark className="mr-2 h-4 w-4" /> {pendenciasBaixa.length} DAS pago(s) aguardando baixa contábil
+              </span>
+              <span className="text-xs font-normal underline">{baixaRecolhida ? 'Mostrar' : 'Ocultar'}</span>
+            </button>
+            {!baixaRecolhida &&
+              pendenciasBaixa.map((item: any) => (
+                <div key={item.id} className="flex flex-col gap-2 rounded-md border bg-amber-50/50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-sm">
+                    <span className="font-medium">{formatarCompetencia(item.competencia)}</span> -- {formatarMoeda(item.valor)}
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => abrirDialogBaixa(item)}>
+                    Dar baixa
+                  </Button>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => abrirDialogBaixa(item)}>
-                  Dar baixa
-                </Button>
-              </div>
-            ))}
+              ))}
           </CardContent>
         </Card>
+      )}
+
+      {!naoAplicavel && itens.length > 0 && (
+        <div className="mb-3 flex items-center gap-2">
+          <Label htmlFor="filtro-ano" className="text-sm">Ano</Label>
+          <select
+            id="filtro-ano"
+            value={filtroAno}
+            onChange={(e) => setFiltroAno(e.target.value)}
+            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+          >
+            <option value="todos">Todos</option>
+            {anosDisponiveis.map((ano) => (
+              <option key={ano} value={ano}>{ano}</option>
+            ))}
+          </select>
+        </div>
       )}
 
       <Card>
@@ -517,14 +548,14 @@ export default function Das() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {itens.length === 0 ? (
+                  {itensFiltrados.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                        Nenhum DAS sincronizado ainda. Clique em "Sincronizar agora".
+                        {itens.length === 0 ? 'Nenhum DAS sincronizado ainda. Clique em "Sincronizar agora".' : 'Nenhum DAS neste ano.'}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    itens.map((item) => (
+                    itensFiltrados.map((item) => (
                       <TableRow key={item.id}>
                         <TableCell className="font-medium">{formatarCompetencia(item.competencia)}</TableCell>
                         <TableCell className="text-right font-mono text-sm">{formatarMoeda(item.valor)}</TableCell>
