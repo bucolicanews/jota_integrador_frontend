@@ -10,6 +10,7 @@ import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
 import { ROTULO_PAPEL } from '../../constantes/papeis';
 import { EVENTO_SALDO_CREDITOS_ATUALIZADO, obterSaldoCreditos } from '../../servicos/creditos';
 import { obterEmpresa } from '../../servicos/empresas';
+import { listarContadores } from '../../servicos/contadores';
 import { listarNotificacoes, marcarNotificacaoLida } from '../../servicos/notificacoes';
 import { obterMeuPerfil } from '../../servicos/perfil';
 import { supabase } from '../../servicos/supabase';
@@ -143,6 +144,16 @@ export default function Header() {
   const mostrarIndicadorCreditos = Boolean(empresaId) && !ehPlataforma;
   const dispatch = useDispatch();
 
+  // Filtro por contador no seletor de empresa do admin -- carteira da plataforma é o
+  // sistema inteiro (listarTodas), fica grande rápido com mais de um contador/cliente.
+  const [contadoresFiltro, setContadoresFiltro] = useState<any[]>([]);
+  const [filtroContadorId, setFiltroContadorId] = useState('');
+  useEffect(() => {
+    if (!ehPlataforma) return;
+    listarContadores().then(setContadoresFiltro).catch(() => setContadoresFiltro([]));
+  }, [ehPlataforma]);
+  const carteiraFiltrada = filtroContadorId ? carteira.filter((empresa: any) => empresa.contadorId === filtroContadorId) : carteira;
+
   // Contador e plataforma (admin) têm empresa própria (interna_contador/interna_plataforma)
   // e usam a MESMA tela pra configurar o acesso dela ao SERPRO -- empresário/operador de
   // empresa-cliente não tem configuração própria aqui, não mostra o ícone.
@@ -252,22 +263,36 @@ export default function Header() {
       </div>
 
       {/* Select de empresa em linha própria, largura total -- antes disputava espaço com
-          os ícones na mesma linha e estourava a tela no mobile (bug real, contador logado). */}
-      {ehContador && (
-        <div className="border-t px-5 py-2">
+          os ícones na mesma linha e estourava a tela no mobile (bug real, contador logado).
+          Admin (ehPlataforma) ganha o mesmo seletor (2026-12-21) -- carteira é o sistema
+          inteiro (listarTodas), por isso o filtro por contador ao lado. */}
+      {(ehContador || ehPlataforma) && (
+        <div className="space-y-1.5 border-t px-5 py-2">
+          {ehPlataforma && (
+            <select
+              className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+              value={filtroContadorId}
+              onChange={(evento) => setFiltroContadorId(evento.target.value)}
+            >
+              <option value="">Todos os contadores</option>
+              {contadoresFiltro.map((contador: any) => (
+                <option key={contador.id} value={contador.id}>{contador.nome}</option>
+              ))}
+            </select>
+          )}
           <select
             className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
             value={empresaAtiva?.id ?? ''}
             disabled={carregandoCarteira}
             onChange={(evento) => {
-              const empresa = carteira.find((e) => e.id === evento.target.value);
+              const empresa = carteiraFiltrada.find((e: any) => e.id === evento.target.value);
               if (empresa) selecionarEmpresa(empresa);
             }}
           >
             <option value="" disabled>
               {carregandoCarteira ? 'Carregando...' : 'Selecione a empresa'}
             </option>
-            {carteira.map((empresa) => (
+            {carteiraFiltrada.map((empresa: any) => (
               <option key={empresa.id} value={empresa.id}>
                 {empresa.ehPropria ? `${empresa.razaoSocial} (minha contabilidade)` : empresa.razaoSocial}
               </option>
