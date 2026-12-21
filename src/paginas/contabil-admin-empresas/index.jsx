@@ -508,6 +508,7 @@ export default function ContabilAdminEmpresas() {
                     razaoSocial: modalVirarCliente.razaoSocial,
                     documento: modalVirarCliente.cnpj,
                     email: modalVirarCliente.emailLogin ?? null,
+                    empresaVinculadaId: modalVirarCliente.id,
                   }}
                   onSaveComplete={() => {
                     setModalVirarCliente(null);

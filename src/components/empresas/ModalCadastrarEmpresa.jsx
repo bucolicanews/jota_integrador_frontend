@@ -92,6 +92,9 @@ export default function ModalCadastrarEmpresa({ contadores = [], ehSuperAdmin, m
         regimeTributario: dadosEmpresa.regimeTributario || null,
         modoAcessoSerpro: dadosEmpresa.modoAcessoSerpro,
         planoContasModelo: dadosEmpresa.planoContasModelo || null,
+        // "Promover a empresa" (Clientes.tsx) -- backend grava o vínculo de volta no
+        // cliente original depois que a empresa nasce (clientes.empresa_vinculada_id).
+        ...(dadosIniciais?.clienteOrigemId ? { clienteOrigemId: dadosIniciais.clienteOrigemId } : {}),
         ...payload,
       });
       avisarCarteiraAtualizada();

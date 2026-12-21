@@ -455,6 +455,7 @@ export default function ContabilEmpresas() {
                 razaoSocial: empresaParaVirarCliente.razaoSocial,
                 documento: empresaParaVirarCliente.cnpj,
                 email: empresaParaVirarCliente.emailLogin ?? null,
+                empresaVinculadaId: empresaParaVirarCliente.id,
               }}
               onSaveComplete={() => {
                 setEmpresaParaVirarCliente(null);

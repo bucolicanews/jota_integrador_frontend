@@ -38,6 +38,8 @@ export default function ContratoPreencher() {
   const [valoresManuais, setValoresManuais] = useState<Record<string, string>>({});
   const [comValor, setComValor] = useState(false);
   const [valorTotal, setValorTotal] = useState('');
+  const [incluirValorPlano, setIncluirValorPlano] = useState(false);
+  const [cobrancaBloqueioAutomatico, setCobrancaBloqueioAutomatico] = useState(false);
   const [modoParcelamento, setModoParcelamento] = useState<'unico' | 'parcelar' | 'repetir'>('parcelar');
   const [quantidadeParcelas, setQuantidadeParcelas] = useState('2');
   const [primeiroVencimento, setPrimeiroVencimento] = useState(hoje());
@@ -65,6 +67,18 @@ export default function ContratoPreencher() {
     return extrairTagsDoTemplate(modelo.conteudoTemplate).filter((t) => !TAGS_SISTEMA.includes(t));
   }, [modelo]);
 
+  // "Incluir valor do plano"/"Avisar e bloquear se não pago" só fazem sentido quando o
+  // cliente é a mesma empresa-tenant (promovida/virou cliente, ver clientes.empresa_vinculada_id).
+  const clienteSelecionado = clientes.find((c) => c.id === clienteId) ?? null;
+  const temEmpresaVinculada = Boolean(clienteSelecionado?.empresaVinculadaId);
+
+  useEffect(() => {
+    if (!temEmpresaVinculada || !comValor) {
+      setIncluirValorPlano(false);
+      setCobrancaBloqueioAutomatico(false);
+    }
+  }, [temEmpresaVinculada, comValor]);
+
   useEffect(() => {
     if (!empresaId || !modeloId || !clienteId) return;
     setGerandoPreview(true);
@@ -77,13 +91,14 @@ export default function ContratoPreencher() {
         quantidadeParcelas: comValor && modoParcelamento !== 'unico' ? Number(quantidadeParcelas) : undefined,
         modo: comValor ? modoParcelamento : undefined,
         primeiroVencimento: comValor ? primeiroVencimento : undefined,
+        incluirValorPlano: temEmpresaVinculada && incluirValorPlano,
       })
         .then((r: any) => setPreview(r.conteudoRenderizado))
         .catch(() => {})
         .finally(() => setGerandoPreview(false));
     }, 400);
     return () => clearTimeout(timeout);
-  }, [empresaId, modeloId, clienteId, valoresManuais, comValor, valorTotal, modoParcelamento, quantidadeParcelas, primeiroVencimento]);
+  }, [empresaId, modeloId, clienteId, valoresManuais, comValor, valorTotal, modoParcelamento, quantidadeParcelas, primeiroVencimento, temEmpresaVinculada, incluirValorPlano]);
 
   async function criar() {
     if (!clienteId) {
@@ -111,6 +126,8 @@ export default function ContratoPreencher() {
               intervaloDias: Number(intervaloDias),
             }
           : undefined,
+        incluirValorPlano: temEmpresaVinculada && incluirValorPlano,
+        cobrancaBloqueioAutomatico: temEmpresaVinculada && cobrancaBloqueioAutomatico,
       });
       showSuccess('Contrato criado com sucesso.');
       navigate(`/contratos/${resultado.id}`);
@@ -209,6 +226,22 @@ export default function ContratoPreencher() {
                   <div className="space-y-1.5">
                     <Label>Intervalo entre parcelas (dias) *</Label>
                     <Input type="number" min="1" max="365" value={intervaloDias} onChange={(e) => setIntervaloDias(e.target.value)} />
+                  </div>
+                )}
+
+                {temEmpresaVinculada && (
+                  <div className="space-y-2 border-t pt-3">
+                    <p className="text-xs text-muted-foreground">
+                      Este cliente é a mesma empresa {clienteSelecionado?.razaoSocial || clienteSelecionado?.nome} -- opções extras disponíveis.
+                    </p>
+                    <div className="flex items-center justify-between rounded-md border p-2.5">
+                      <Label className="text-sm font-normal">Incluir valor do plano na parcela (cobrança única)</Label>
+                      <Switch checked={incluirValorPlano} onCheckedChange={setIncluirValorPlano} />
+                    </div>
+                    <div className="flex items-center justify-between rounded-md border p-2.5">
+                      <Label className="text-sm font-normal">Avisar e bloquear o acesso se não for pago</Label>
+                      <Switch checked={cobrancaBloqueioAutomatico} onCheckedChange={setCobrancaBloqueioAutomatico} />
+                    </div>
                   </div>
                 )}
               </div>

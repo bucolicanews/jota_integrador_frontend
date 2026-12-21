@@ -187,6 +187,7 @@ export default function Clientes() {
             cnpj: clienteParaPromover.documento,
             clienteNome: clienteParaPromover.nome,
             clienteEmail: clienteParaPromover.email,
+            clienteOrigemId: clienteParaPromover.id,
           }}
           aoFechar={() => setClienteParaPromover(null)}
           aoCriar={(empresaCriada: any) => {

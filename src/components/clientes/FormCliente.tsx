@@ -31,6 +31,9 @@ interface Cliente {
   bairro: string | null;
   cidade: string | null;
   estado: string | null;
+  // Só relevante em criação via "Virar cliente" (ContabilEmpresas) -- nunca editável no
+  // formulário, só passado adiante pro backend revalidar posse e gravar o vínculo.
+  empresaVinculadaId?: string | null;
 }
 
 interface DadosFormulario {
@@ -146,7 +149,10 @@ export default function FormCliente({ empresaId, clienteInicial, onSaveComplete 
         showSuccess('Cliente atualizado com sucesso.');
         onSaveComplete({ ...clienteInicial, ...payload });
       } else {
-        const clienteCriado = await criarCliente(empresaId, payload);
+        const clienteCriado = await criarCliente(empresaId, {
+          ...payload,
+          ...(clienteInicial?.empresaVinculadaId ? { empresaVinculadaId: clienteInicial.empresaVinculadaId } : {}),
+        });
         showSuccess('Cliente criado com sucesso.');
         onSaveComplete(clienteCriado);
       }
