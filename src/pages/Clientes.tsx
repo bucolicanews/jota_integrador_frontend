@@ -12,6 +12,7 @@ import FormCliente from '../components/clientes/FormCliente';
 import ModalCadastrarEmpresa from '../components/empresas/ModalCadastrarEmpresa';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { listarClientes, desativarCliente, reativarCliente } from '../servicos/clientes';
+import { obterEmpresa } from '../servicos/empresas';
 import { showError, showSuccess } from '../utils/toast';
 
 // Cliente (tomador de NFS-e, sem login) e Empresa (tenant completo, com login/plano/SERPRO)
@@ -26,7 +27,7 @@ function ehCnpj(documento: string | null) {
 export default function Clientes() {
   const navegar = useNavigate();
   const { usuario } = useSelector((state: any) => state.autenticacao);
-  const { empresaId, ehContador } = useEmpresaAtiva();
+  const { empresaId, ehContador, ehPlataforma } = useEmpresaAtiva();
   const [clientes, setClientes] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [apenasAtivos, setApenasAtivos] = useState(true);
@@ -34,6 +35,17 @@ export default function Clientes() {
   const [clienteParaEditar, setClienteParaEditar] = useState<any | null>(null);
   const [clienteParaPromover, setClienteParaPromover] = useState<any | null>(null);
   const [processando, setProcessando] = useState<string | null>(null);
+  const [contadorIdEmpresaAtiva, setContadorIdEmpresaAtiva] = useState<string | null>(null);
+
+  useEffect(() => {
+    // empresaAtiva (seletor do Header) só guarda {id, razaoSocial, cnpj} -- contadorId
+    // precisa vir de /empresas/:id. Só relevante pra admin/plataforma, que não tem
+    // usuario.contadorId fixo; contador real nem entra aqui (meuContadorId já resolve).
+    if (!empresaId || usuario?.contadorId) return;
+    obterEmpresa(empresaId)
+      .then((empresa) => setContadorIdEmpresaAtiva(empresa.contadorId ?? null))
+      .catch(() => setContadorIdEmpresaAtiva(null));
+  }, [empresaId, usuario?.contadorId]);
 
   function carregar() {
     if (!empresaId) return;
@@ -125,7 +137,7 @@ export default function Clientes() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                            {ehContador && ehCnpj(c.documento) && (
+                            {(ehContador || ehPlataforma) && ehCnpj(c.documento) && (
                               <Button
                                 size="sm"
                                 variant="ghost"
@@ -181,7 +193,7 @@ export default function Clientes() {
       {clienteParaPromover && (
         <ModalCadastrarEmpresa
           ehSuperAdmin={false}
-          meuContadorId={usuario?.contadorId}
+          meuContadorId={usuario?.contadorId ?? contadorIdEmpresaAtiva}
           dadosIniciais={{
             razaoSocial: clienteParaPromover.razaoSocial || clienteParaPromover.nome,
             cnpj: clienteParaPromover.documento,
