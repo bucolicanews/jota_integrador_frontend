@@ -5,9 +5,12 @@ import { useForm } from 'react-hook-form';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
 import { AlternadorVisualizacao } from '../../componentes/admin/AlternadorVisualizacao';
 import ModalCadastrarEmpresa from '../../components/empresas/ModalCadastrarEmpresa';
+import FormCliente from '../../components/clientes/FormCliente';
+import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
 import { listarContadores } from '../../servicos/contadores';
 import { creditarManualmente, debitarManualmente, obterSaldoCreditos } from '../../servicos/creditos';
 import { bloquearEmpresa, desbloquearEmpresa, listarEmpresas } from '../../servicos/empresas';
+import { showSuccess } from '../../utils/toast';
 import { validarCnpj } from '../../utils/validarCnpj';
 
 const ROTULO_MODO_ACESSO = { procuracao: 'Procuração', certificado_proprio: 'Certificado próprio' };
@@ -199,6 +202,7 @@ export default function ContabilAdminEmpresas() {
   const navegar = useNavigate();
   const { usuario } = useSelector((state) => state.autenticacao);
   const ehSuperAdmin = usuario?.papel === 'SUPER_ADMIN';
+  const { empresaId, empresaAtiva } = useEmpresaAtiva();
 
   const [contadores, setContadores] = useState([]);
   const [empresas, setEmpresas] = useState(null);
@@ -212,6 +216,7 @@ export default function ContabilAdminEmpresas() {
   const [modalNovaEmpresa, setModalNovaEmpresa] = useState(false);
   const [modalBloqueio, setModalBloqueio] = useState(null);
   const [modalCreditos, setModalCreditos] = useState(null);
+  const [modalVirarCliente, setModalVirarCliente] = useState(null);
   const [acaoEmAndamento, setAcaoEmAndamento] = useState(null);
 
   const mapaContadorNome = useMemo(
@@ -281,6 +286,13 @@ export default function ContabilAdminEmpresas() {
           className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
         >
           Créditos
+        </button>
+        <button
+          onClick={() => setModalVirarCliente(empresa)}
+          title="Cadastra esta empresa como cliente, pra poder gerar contrato pra ela"
+          className="rounded-md border border-purple-300 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
+        >
+          Virar cliente
         </button>
         {ehSuperAdmin &&
           (empresa.bloqueado ? (
@@ -477,6 +489,51 @@ export default function ContabilAdminEmpresas() {
       )}
 
       {modalCreditos && <ModalCreditos empresa={modalCreditos} aoFechar={() => setModalCreditos(null)} />}
+
+      {modalVirarCliente && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-6 shadow-xl md:max-w-[70%]">
+            <h2 className="mb-1 text-lg font-semibold text-gray-900">
+              Virar cliente -- {modalVirarCliente.razaoSocial}
+            </h2>
+            {empresaId ? (
+              <>
+                <p className="mb-4 text-xs text-gray-500">
+                  Cliente será criado em: <span className="font-medium">{empresaAtiva?.razaoSocial ?? empresaId}</span>
+                </p>
+                <FormCliente
+                  empresaId={empresaId}
+                  clienteInicial={{
+                    nome: modalVirarCliente.razaoSocial,
+                    razaoSocial: modalVirarCliente.razaoSocial,
+                    documento: modalVirarCliente.cnpj,
+                    email: modalVirarCliente.emailLogin ?? null,
+                  }}
+                  onSaveComplete={() => {
+                    setModalVirarCliente(null);
+                    showSuccess('Agora dá pra gerar contrato pra essa empresa em Clientes.');
+                  }}
+                />
+              </>
+            ) : (
+              // Nesta tela o seletor de empresa ativa do Header fica oculto (filtro próprio
+              // dela, ver Header.tsx) -- sem nenhuma selecionada ainda, não tem como saber
+              // em qual cliente de quem criar. Abra o seletor em outra tela antes.
+              <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+                Nenhuma empresa ativa selecionada. Vá em qualquer outra tela do painel, escolha a empresa (geralmente o
+                próprio escritório do contador) no topo e volte aqui.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => setModalVirarCliente(null)}
+              className="mt-3 w-full rounded-md border border-gray-200 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50"
+            >
+              {empresaId ? 'Cancelar' : 'Fechar'}
+            </button>
+          </div>
+        </div>
+      )}
     </LayoutPrincipal>
   );
 }
