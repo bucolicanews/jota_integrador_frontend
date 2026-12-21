@@ -14,6 +14,7 @@ import SecaoConfiguracaoLancamentoCfop from '../../components/empresas/SecaoConf
 import SecaoLancamentosNfseEmitidas from '../../components/empresas/SecaoLancamentosNfseEmitidas';
 import SecaoLancamentosFolha from '../../components/empresas/SecaoLancamentosFolha';
 import SecaoLancamentosEsocial from '../../components/empresas/SecaoLancamentosEsocial';
+import SecaoConfiguracaoContratos from '../../components/empresas/SecaoConfiguracaoContratos';
 import SecaoCredenciaisExternas from '../../components/empresas/SecaoCredenciaisExternas';
 import { REGIMES_TRIBUTARIOS } from '../../constantes/regimesTributarios';
 import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
@@ -697,6 +698,9 @@ export default function ContabilEmpresaDetalhe() {
             </BlocoLancamento>
             <BlocoLancamento titulo="eSocial" rota="/esocial" aoAbrirModulo={aoAbrirModulo}>
               <SecaoLancamentosEsocial empresaId={id} />
+            </BlocoLancamento>
+            <BlocoLancamento titulo="Contratos" rota="/contratos/configuracao" aoAbrirModulo={aoAbrirModulo}>
+              <SecaoConfiguracaoContratos empresaId={id} />
             </BlocoLancamento>
           </div>
         )}

@@ -181,6 +181,7 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Contabilidade',
     itens: [
       { nome: 'Lançamentos', caminho: '/lancamentos', icone: DollarSign, modulo: 'lancamentos', recurso: 'lancamentos' },
+      { nome: 'Configuração de Lançamentos', caminho: '/configuracao-lancamentos', icone: Settings, modulo: 'lancamentos', recurso: 'lancamentos' },
       { nome: 'Balancete', caminho: '/relatorios/balancete', icone: FileTextIcon, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'DRE', caminho: '/relatorios/dre', icone: BarChart3, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'Balanço Patrimonial', caminho: '/relatorios/balanco', icone: Scale, modulo: 'relatorios', recurso: 'relatorios' },
