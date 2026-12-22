@@ -21,6 +21,8 @@ const ROTULO_ORIGEM: Record<string, string> = {
 
 const formatarMoeda = (valor: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor ?? 0);
 const formatarData = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR') : '—');
+const formatarHoraCriacao = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : null;
 
 interface TabelaLancamentosProps {
   empresaId: string;
@@ -109,7 +111,12 @@ export default function TabelaLancamentos({ empresaId, somenteOrigem, refreshKey
             <Fragment key={lancamento.id}>
               <TableRow className="cursor-pointer" onClick={() => alternarExpansao(lancamento.id)}>
                 <TableCell className="text-muted-foreground">{expandidos.has(lancamento.id) ? '▾' : '▸'}</TableCell>
-                <TableCell>{formatarData(lancamento.dataCompetencia)}</TableCell>
+                <TableCell>
+                  {formatarData(lancamento.dataCompetencia)}
+                  {formatarHoraCriacao(lancamento.criadoEm) && (
+                    <span className="ml-1 text-xs text-muted-foreground">{formatarHoraCriacao(lancamento.criadoEm)}</span>
+                  )}
+                </TableCell>
                 <TableCell>{lancamento.historico}</TableCell>
                 <TableCell className="text-muted-foreground">{ROTULO_ORIGEM[lancamento.origem] ?? lancamento.origem}</TableCell>
                 <TableCell>
