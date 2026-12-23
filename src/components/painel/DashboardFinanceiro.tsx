@@ -43,10 +43,14 @@ export default function DashboardFinanceiro({ empresaId }: { empresaId: string }
         const hoje = new Date();
         const em30Dias = new Date(hoje.getTime() + 30 * 24 * 60 * 60 * 1000);
 
+        // Cada chamada trata a própria falta de permissão (usuário com papel restrito, ex:
+        // só "tarefas") como "sem dado" em vez de deixar a exceção subir -- este dashboard
+        // aparece pra qualquer um com empresa ativa (comentário acima), sem checar módulo,
+        // então precisa aguentar quem não tem `contas_a_pagar`/`contas_a_receber`/`bancos`.
         const [bancos, contasReceber, contasPagar] = await Promise.all([
-          listarBancos(empresaId, true),
-          listarContasReceber(empresaId),
-          listarContasPagar(empresaId),
+          listarBancos(empresaId, true).catch(() => []),
+          listarContasReceber(empresaId).catch(() => []),
+          listarContasPagar(empresaId).catch(() => []),
         ]);
 
         const saldosPorBanco = await Promise.all(
