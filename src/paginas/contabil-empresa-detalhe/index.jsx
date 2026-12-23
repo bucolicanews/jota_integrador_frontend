@@ -65,8 +65,6 @@ const ABAS = [
 
 const REGIMES_COM_DAS = ['mei', 'simples_nacional'];
 
-const PAPEIS_PLATAFORMA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'];
-
 /** Admin-only -- override aditivo sobre planos.modulos (via assinatura) desta empresa-
  * cliente específica. Nunca revoga o que o plano já concede, só soma (ver
  * empresa_tem_modulo no backend). Mesmo padrão visual de ModalModulosContador
@@ -165,7 +163,7 @@ export default function ContabilEmpresaDetalhe() {
   const navegar = useNavigate();
   const { usuario } = useSelector((state) => state.autenticacao);
   const ehSuperAdmin = usuario?.papel === 'SUPER_ADMIN';
-  const ehPlataforma = PAPEIS_PLATAFORMA.includes(usuario?.papel);
+  const ehPlataforma = usuario?.escopo === 'plataforma';
   const [mostrandoModalModulos, setMostrandoModalModulos] = useState(false);
   const [contadores, setContadores] = useState([]);
   const [transferindoCarteira, setTransferindoCarteira] = useState(false);
@@ -631,7 +629,7 @@ export default function ContabilEmpresaDetalhe() {
               {empresa.modoAcessoSerpro === 'certificado_proprio' ? (
                 <SecaoCertificadoSerpro empresaId={id} />
               ) : (
-                <SecaoProcuracaoSerpro empresaId={id} podeEditar={PAPEIS_PLATAFORMA.includes(usuario?.papel)} />
+                <SecaoProcuracaoSerpro empresaId={id} podeEditar={ehPlataforma} />
               )}
             </div>
 

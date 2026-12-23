@@ -4,9 +4,6 @@ import { supabase } from '../../servicos/supabase';
 import { limparUsuario } from '../../store/autenticacaoSlice';
 import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
 
-// Papéis de plataforma (Dev/Admin JOTA) -- veem a área administrativa, contador não vê.
-export const PAPEIS_PLATAFORMA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'];
-
 const LINKS_NAV = [
   { rota: '/contabil', rotulo: 'Dashboard' },
   { rota: '/contabil/empresas', rotulo: 'Carteira de Empresas' },
@@ -33,7 +30,7 @@ export function CabecalhoContabil() {
   // obrigatório"), porque ela não tem carteira própria. O equivalente de plataforma é
   // "Empresas (todas)" (/contabil/empresas-todas, em LINKS_NAV_ADMIN), que já agrega por
   // contador corretamente -- por isso o link errado é removido daqui, não corrigido lá.
-  const ehPlataforma = PAPEIS_PLATAFORMA.includes(usuario?.papel);
+  const ehPlataforma = usuario?.escopo === 'plataforma';
   const links = ehPlataforma
     ? [...LINKS_NAV.filter((link) => link.rota !== '/contabil/empresas'), ...LINKS_NAV_ADMIN]
     : LINKS_NAV;

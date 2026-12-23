@@ -152,7 +152,7 @@ export default function ContasAReceber() {
       </Card>
 
       <Dialog open={dialogNovaContaAberto} onOpenChange={setDialogNovaContaAberto}>
-        <DialogContent className="max-w-md md:max-w-[70%]">
+        <DialogContent className="h-fit max-h-[90vh] max-w-md overflow-y-auto md:max-w-lg">
           <DialogHeader>
             <DialogTitle>Nova conta a receber</DialogTitle>
           </DialogHeader>

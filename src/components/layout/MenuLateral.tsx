@@ -69,7 +69,11 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Geral',
     itens: [
       { nome: 'Painel', caminho: '/painel', icone: Home },
-      { nome: 'Carteira de Empresas', caminho: '/contabil/empresas', icone: LayoutDashboard, escopos: ESCOPOS_CARTEIRA, recurso: 'carteira_empresas' },
+      // Só escopo contador -- plataforma nunca teve carteira própria aqui (GET /empresas
+      // sem contadorId sempre foi só pro SUPER_ADMIN literal), o equivalente de
+      // plataforma é "Empresas (todas)" (seção Administração). A própria página já
+      // redireciona pra lá se um escopo plataforma cair aqui (contabil-empresas/index.jsx).
+      { nome: 'Carteira de Empresas', caminho: '/contabil/empresas', icone: LayoutDashboard, escopos: ['contador'], recurso: 'carteira_empresas' },
       { nome: 'Minha Empresa', caminho: '/fiscal', icone: Building2, papeis: ['EMPRESARIO_DONO'] },
       { nome: 'Créditos', caminho: '/creditos', icone: Coins, papeis: ['EMPRESARIO_DONO'] },
       { nome: 'Minha Assinatura', caminho: '/minha-assinatura', icone: CreditCard, papeis: ['EMPRESARIO_DONO'] },
@@ -392,7 +396,7 @@ export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
           (item) =>
             (!item.modulo || PAPEIS_PLATAFORMA.includes(usuario?.papel) || temModulo(item.modulo)) &&
             (!item.papeis || item.papeis.includes(usuario?.papel)) &&
-            (!item.escopos || item.escopos.includes(usuario?.escopo)) &&
+            (!item.escopos || usuario?.papel === 'SUPER_ADMIN' || item.escopos.includes(usuario?.escopo)) &&
             temAcessoAoItem(item) &&
             // Título da seção bate (ex: "Simples Nacional") -- mostra todos os itens dela,
             // não só o que também bate no nome. Sem busca ou nome do item bate -- comportamento normal.

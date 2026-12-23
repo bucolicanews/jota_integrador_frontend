@@ -12,9 +12,6 @@ import { testarConexaoSerpro } from '../../servicos/acessoSerpro';
 import { notificarSaldoCreditosAtualizado } from '../../servicos/creditos';
 import { validarCpfOuCnpj } from '../../utils/validarCpfOuCnpj';
 
-const PAPEIS_PLATAFORMA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'];
-const PAPEIS_PERMITIDOS = ['CONTADOR_DONO', 'OPERADOR_CONTADOR', ...PAPEIS_PLATAFORMA];
-
 const ABAS = [
   { id: 'dados', rotulo: 'Dados cadastrais' },
   { id: 'acesso-serpro', rotulo: 'Modo de acesso ao SERPRO' },
@@ -46,8 +43,9 @@ export default function ContabilConfiguracoesFiscais() {
   const [testandoConexao, setTestandoConexao] = useState(false);
   const [resultadoTeste, setResultadoTeste] = useState(null);
 
-  const podeVer = PAPEIS_PERMITIDOS.includes(usuario?.papel);
-  const ehContador = ['CONTADOR_DONO', 'OPERADOR_CONTADOR'].includes(usuario?.papel);
+  const podeVer = usuario?.escopo === 'contador' || usuario?.escopo === 'plataforma';
+  const ehContador = usuario?.escopo === 'contador';
+  const ehPlataforma = usuario?.escopo === 'plataforma';
 
   const { register, handleSubmit, reset, watch, formState: { errors, isDirty } } = useForm();
   const tipoPessoaForm = watch('tipoPessoa');
@@ -295,7 +293,7 @@ export default function ContabilConfiguracoesFiscais() {
                   {empresa.modoAcessoSerpro === 'certificado_proprio' ? (
                     <SecaoCertificadoSerpro empresaId={empresa.id} />
                   ) : (
-                    <SecaoProcuracaoSerpro empresaId={empresa.id} podeEditar={PAPEIS_PLATAFORMA.includes(usuario?.papel)} />
+                    <SecaoProcuracaoSerpro empresaId={empresa.id} podeEditar={ehPlataforma} />
                   )}
                 </div>
 

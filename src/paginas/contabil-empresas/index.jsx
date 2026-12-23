@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { PAPEIS_PLATAFORMA } from '../../componentes/contabil/CabecalhoContabil';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
 import ModalCadastrarEmpresa from '../../components/empresas/ModalCadastrarEmpresa';
 import FormCliente from '../../components/clientes/FormCliente';
@@ -91,14 +90,16 @@ function CardEmpresa({ empresa, onAbrir, onEditar, onEditarPlano, onAbrirPainel,
         >
           Editar Plano
         </button>
-        <button
-          type="button"
-          onClick={(e) => onVirarCliente(e, empresa)}
-          title="Cadastra esta empresa como cliente, pra poder gerar contrato pra ela"
-          className="rounded-md border border-purple-300 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
-        >
-          Virar cliente
-        </button>
+        {!empresa.bloqueado && (
+          <button
+            type="button"
+            onClick={(e) => onVirarCliente(e, empresa)}
+            title="Cadastra esta empresa como cliente, pra poder gerar contrato pra ela"
+            className="rounded-md border border-purple-300 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
+          >
+            Virar cliente
+          </button>
+        )}
         <button
           type="button"
           onClick={(e) => onAbrirPainel(e, empresa)}
@@ -170,7 +171,7 @@ function ModalBloqueio({ empresa, aoFechar, aoConfirmar }) {
 export default function ContabilEmpresas() {
   const navegar = useNavigate();
   const { usuario } = useSelector((state) => state.autenticacao);
-  const ehPlataforma = PAPEIS_PLATAFORMA.includes(usuario?.papel);
+  const ehPlataforma = usuario?.escopo === 'plataforma';
   const { empresaId, selecionarEmpresa } = useEmpresaAtiva();
   const [empresas, setEmpresas] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -395,14 +396,16 @@ export default function ContabilEmpresas() {
                         >
                           Editar Plano
                         </button>
-                        <button
-                          type="button"
-                          onClick={(evento) => aoClicarVirarCliente(evento, empresa)}
-                          title="Cadastra esta empresa como cliente, pra poder gerar contrato pra ela"
-                          className="rounded-md border border-purple-300 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
-                        >
-                          Virar cliente
-                        </button>
+                        {!empresa.bloqueado && (
+                          <button
+                            type="button"
+                            onClick={(evento) => aoClicarVirarCliente(evento, empresa)}
+                            title="Cadastra esta empresa como cliente, pra poder gerar contrato pra ela"
+                            className="rounded-md border border-purple-300 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
+                          >
+                            Virar cliente
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={(evento) => aoAbrirPainel(evento, empresa)}
