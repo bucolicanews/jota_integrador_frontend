@@ -171,7 +171,11 @@ function ModalBloqueio({ empresa, aoFechar, aoConfirmar }) {
 export default function ContabilEmpresas() {
   const navegar = useNavigate();
   const { usuario } = useSelector((state) => state.autenticacao);
-  const ehPlataforma = usuario?.escopo === 'plataforma';
+  // Só os 3 papéis de SISTEMA de plataforma têm a tela "Empresas (todas)" (mais completa,
+  // agrupada por contador) -- papel CUSTOMIZADO de escopo plataforma não tem acesso lá
+  // (gate literal por nome), então usa esta tela mais simples normalmente (GET /empresas
+  // já lista tudo pra qualquer escopo plataforma, ver empresas.controller.ts).
+  const ehPapelDeSistemaPlataforma = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'].includes(usuario?.papel);
   const { empresaId, selecionarEmpresa } = useEmpresaAtiva();
   const [empresas, setEmpresas] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -199,12 +203,12 @@ export default function ContabilEmpresas() {
   // contadorId) -- plataforma não tem carteira própria, o equivalente dela é "Empresas
   // (todas)". Redireciona em vez de deixar o 400 do backend estourar na tela.
   useEffect(() => {
-    if (ehPlataforma) {
+    if (ehPapelDeSistemaPlataforma) {
       navegar('/contabil/empresas-todas', { replace: true });
       return;
     }
     carregar();
-  }, [ehPlataforma, navegar]);
+  }, [ehPapelDeSistemaPlataforma, navegar]);
 
   const empresasFiltradas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -214,7 +218,7 @@ export default function ContabilEmpresas() {
     );
   }, [empresas, busca]);
 
-  if (ehPlataforma) return null;
+  if (ehPapelDeSistemaPlataforma) return null;
 
   const totalAtivas = empresas.filter((e) => !e.bloqueado).length;
   const totalBloqueadas = empresas.length - totalAtivas;
