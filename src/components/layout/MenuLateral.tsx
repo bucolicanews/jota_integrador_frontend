@@ -12,12 +12,6 @@ import { listarPermissoesUsuario } from '../../servicos/usuarios';
 // e da busca de notas fiscais (src/pages/NotasFiscais.tsx).
 const normalizarBusca = (texto: string) => texto.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
 
-// Espelha papelExigeChecagemGranular() do backend (src/auth/dominio/permissao.ts) --
-// OPERADOR_CONTADOR/OPERADOR_EMPRESA (funcionário) e ADMIN_FINANCEIRO/ADMIN_SUPORTE
-// (admin de plataforma, não o dono) são restritos. SUPER_ADMIN/CONTADOR_DONO/
-// EMPRESARIO_DONO nunca são restritos aqui, mesma regra do PermissoesGuard.
-const PAPEIS_RESTRITOS_POR_PERMISSAO = ['OPERADOR_CONTADOR', 'OPERADOR_EMPRESA', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'];
-
 interface ItemMenu {
   nome: string;
   caminho: string;
@@ -27,7 +21,14 @@ interface ItemMenu {
   modulo?: string;
   // Ausente = qualquer papel autenticado. Presente = só aparece pros papéis listados
   // (mesmo catálogo de src/auth/dominio/papel.ts do backend, que sempre revalida de novo).
+  // Só pra ação exclusiva de papel de SISTEMA (dono/plataforma literal) -- nunca usar pra
+  // algo que um papel CUSTOMIZADO devesse poder acessar (nome customizado nunca bate aqui).
   papeis?: string[];
+  // Mesma ideia de `papeis`, mas por ESCOPO (plataforma/contador/empresa) em vez de nome --
+  // usar quando o backend já resolve por escopo/vínculo (não por nome de papel), pra não
+  // esconder o item de um papel CUSTOMIZADO que tem o escopo certo (ex: "Operador
+  // Financeiro" de escopo contador vendo "Carteira de Empresas"/"Auditoria").
+  escopos?: string[];
   // Ausente = não é restringível por permissão individual (dono sempre vê, operador também
   // sempre vê). Presente = pra OPERADOR_CONTADOR/OPERADOR_EMPRESA, só aparece se esse
   // usuário específico tiver "recurso:visualizar" concedido (usuario_permissoes, mesmo
@@ -49,10 +50,11 @@ interface SecaoMenu {
   regimes?: string[];
 }
 
-// Papéis que navegam a carteira (contador de verdade + plataforma, que usa o workspace fixo
+// Escopos que navegam a carteira (contador de verdade + plataforma, que usa o workspace fixo
 // da própria Jota) -- mesmo grupo que antes só existia espalhado no CabecalhoContabil (shell
-// legado dos /contabil/* substituído por este MenuLateral).
-const PAPEIS_CARTEIRA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE', 'CONTADOR_DONO', 'OPERADOR_CONTADOR'];
+// legado dos /contabil/* substituído por este MenuLateral). Por escopo, não por nome de papel
+// -- os endpoints por trás (GET /empresas, /logs-auditoria) já resolvem por escopo/vínculo.
+const ESCOPOS_CARTEIRA = ['plataforma', 'contador'];
 const PAPEIS_PLATAFORMA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'];
 // Autoatendimento do PRÓPRIO escritório do contador -- não faz sentido pra admin (não é
 // um contador, não tem assinatura/honorários/créditos próprios pra gerenciar aqui; a
@@ -67,7 +69,7 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Geral',
     itens: [
       { nome: 'Painel', caminho: '/painel', icone: Home },
-      { nome: 'Carteira de Empresas', caminho: '/contabil/empresas', icone: LayoutDashboard, papeis: PAPEIS_CARTEIRA, recurso: 'carteira_empresas' },
+      { nome: 'Carteira de Empresas', caminho: '/contabil/empresas', icone: LayoutDashboard, escopos: ESCOPOS_CARTEIRA, recurso: 'carteira_empresas' },
       { nome: 'Minha Empresa', caminho: '/fiscal', icone: Building2, papeis: ['EMPRESARIO_DONO'] },
       { nome: 'Créditos', caminho: '/creditos', icone: Coins, papeis: ['EMPRESARIO_DONO'] },
       { nome: 'Minha Assinatura', caminho: '/minha-assinatura', icone: CreditCard, papeis: ['EMPRESARIO_DONO'] },
@@ -153,7 +155,7 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Fiscal',
     itens: [
       { nome: 'DCTFWeb', caminho: '/fiscal/dctfweb', icone: FileSignature, modulo: 'fiscal_completo', recurso: 'das' },
-      { nome: 'Configuração', caminho: '/contabil/configuracoes-fiscais', icone: Settings, papeis: PAPEIS_CARTEIRA, recurso: 'configuracoes_fiscais' },
+      { nome: 'Configuração', caminho: '/contabil/configuracoes-fiscais', icone: Settings, escopos: ESCOPOS_CARTEIRA, recurso: 'configuracoes_fiscais' },
     ],
   },
   // Tudo que é correspondência/consulta direto com a Receita Federal -- Caixa Postal saiu
@@ -162,7 +164,7 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Receita Federal',
     itens: [
       { nome: 'Caixa Postal', caminho: '/caixa-postal', icone: Inbox, modulo: 'fiscal_caixa_postal', recurso: 'caixa_postal' },
-      { nome: 'Consulta CNPJ', caminho: '/contabil/consulta-cnpj', icone: Search, papeis: PAPEIS_CARTEIRA },
+      { nome: 'Consulta CNPJ', caminho: '/contabil/consulta-cnpj', icone: Search, papeis: ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE', 'CONTADOR_DONO', 'OPERADOR_CONTADOR'] },
     ],
   },
   // eSocial saiu de "Contabilidade" pra seção própria (ajuste fino de menu, 2026-12-01).
@@ -244,7 +246,7 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'Assinatura', caminho: '/contabil/assinatura', icone: CreditCard, papeis: PAPEIS_ESCRITORIO_CONTADOR },
       { nome: 'Honorários', caminho: '/contabil/honorarios', icone: Coins, papeis: PAPEIS_ESCRITORIO_CONTADOR },
       { nome: 'Créditos', caminho: '/contabil/creditos', icone: Banknote, papeis: PAPEIS_ESCRITORIO_CONTADOR },
-      { nome: 'Auditoria', caminho: '/contabil/auditoria', icone: ClipboardList, papeis: PAPEIS_CARTEIRA, recurso: 'auditoria' },
+      { nome: 'Auditoria', caminho: '/contabil/auditoria', icone: ClipboardList, escopos: ESCOPOS_CARTEIRA, recurso: 'auditoria' },
     ],
   },
   {
@@ -340,8 +342,11 @@ export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
   const { temModulo } = useModulosLicenciados();
   const regimeAtivo = useRegimeTributarioAtivo();
   const { usuario } = useSelector((state: any) => state.autenticacao);
-  const ehEmpresa = usuario?.papel === 'EMPRESARIO_DONO' || usuario?.papel === 'OPERADOR_EMPRESA';
-  const restrito = PAPEIS_RESTRITOS_POR_PERMISSAO.includes(usuario?.papel);
+  const ehEmpresa = usuario?.escopo === 'empresa';
+  // Espelha papelExigeChecagemGranular() do backend (src/auth/dominio/permissao.ts) --
+  // deriva do claim `nunca_restringe` de verdade (qualquer papel, de sistema ou
+  // customizado), nunca mais uma lista fixa de nomes de papel.
+  const restrito = !!usuario && !usuario.nuncaRestringe;
 
   // null enquanto não sabe (carregando ou não-restrito) -- itens com `recurso` ficam
   // ocultos até resolver, nunca aparecem "de relance" pra depois desaparecer.
@@ -387,6 +392,7 @@ export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
           (item) =>
             (!item.modulo || PAPEIS_PLATAFORMA.includes(usuario?.papel) || temModulo(item.modulo)) &&
             (!item.papeis || item.papeis.includes(usuario?.papel)) &&
+            (!item.escopos || item.escopos.includes(usuario?.escopo)) &&
             temAcessoAoItem(item) &&
             // Título da seção bate (ex: "Simples Nacional") -- mostra todos os itens dela,
             // não só o que também bate no nome. Sem busca ou nome do item bate -- comportamento normal.

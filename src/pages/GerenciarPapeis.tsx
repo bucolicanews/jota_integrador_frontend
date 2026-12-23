@@ -87,7 +87,10 @@ function FormPapel({
   } = useForm<DadosFormulario>({
     defaultValues: {
       nome: papelInicial?.nome ?? '',
-      escopo: papelInicial?.escopo ?? escopoFixo ?? 'plataforma',
+      // Nunca mais 'plataforma' por padrão -- papel sem vínculo nenhum com contador/
+      // empresa nunca acessa dado nenhum (contas a pagar/receber, lançamentos, caixa...),
+      // só gera confusão (pedido explícito do usuário depois de cair nisso na prática).
+      escopo: papelInicial?.escopo ?? escopoFixo ?? 'contador',
       descricao: papelInicial?.descricao ?? '',
       permissaoIds: [],
     },
@@ -153,6 +156,9 @@ function FormPapel({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  {/* 'plataforma' agora tem posse de verdade sobre a empresa interna_plataforma
+                      (temPosseDaEmpresa no backend) -- papel customizado desse escopo passa a
+                      acessar os dados da própria Jota (contas a pagar/receber, lançamentos...). */}
                   <SelectItem value="plataforma">Plataforma</SelectItem>
                   <SelectItem value="contador">Escritório de contador</SelectItem>
                   <SelectItem value="empresa">Empresa cliente</SelectItem>

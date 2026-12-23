@@ -4,10 +4,6 @@ import { useAutenticacao } from './useAutenticacao';
 import { listarEmpresas, obterEmpresaInterna } from '../servicos/empresas';
 import { definirEmpresaAtiva, limparEmpresaAtiva } from '../store/empresaAtivaSlice';
 
-// Espelha ehPapelDePlataforma/PAPEIS_PLATAFORMA do backend (auth/dominio/papel.ts).
-const PAPEIS_PLATAFORMA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'];
-const PAPEIS_CONTADOR = ['CONTADOR_DONO', 'OPERADOR_CONTADOR'];
-
 // Cada chamada de useEmpresaAtiva() tem seu próprio estado de carteira (useState local,
 // sem store compartilhada) -- quando uma empresa nova é criada numa tela (ex: ContabilEmpresas),
 // a instância do hook rodando no Header nunca sabe disso e continua com a lista velha até um
@@ -42,9 +38,18 @@ export function useEmpresaAtiva() {
   // trata como inválido também, nunca mostra um valor "talvez" certo.
   const empresaAtivaPersistida = usuario && persistido.usuarioId === usuario.id ? persistido.empresa : null;
 
-  const ehContador = Boolean(usuario && PAPEIS_CONTADOR.includes(usuario.papel));
-  const ehPlataforma = Boolean(usuario && PAPEIS_PLATAFORMA.includes(usuario.papel));
+  // Por `escopo` (claim real, vem do backend), nunca mais lista fixa de nome de papel --
+  // papel customizado (criado em /admin/papeis) tem nome livre, nunca bate numa lista de
+  // literais, e ficava sem seletor de carteira/empresa nenhum (empresaId nunca resolvia).
+  const ehContador = Boolean(usuario && usuario.escopo === 'contador');
+  const ehPlataforma = Boolean(usuario && usuario.escopo === 'plataforma');
   const empresaFixaDeUsuarioEmpresa = !ehContador && !ehPlataforma ? usuario?.empresaId ?? null : null;
+  // GET /empresas sem contadorId (lista TODAS as empresas do sistema) só funciona de
+  // verdade pro SUPER_ADMIN literal -- ADMIN_FINANCEIRO/ADMIN_SUPORTE/qualquer papel
+  // customizado de escopo plataforma sempre toma 400 ("sem contadorId vinculado") lá,
+  // igual contador/empresa comum não navegam carteira nenhuma. Pra esses, o workspace é
+  // fixo (interna_plataforma, resolvido abaixo) -- nunca tentar carregar/mostrar carteira.
+  const podeNavegarCarteira = Boolean(ehContador || (usuario && usuario.papel === 'SUPER_ADMIN'));
 
   // Dono trocou (outro usuário logado nesse navegador, ou nenhum usuário ainda) --
   // descarta o resíduo do usuário anterior em vez de deixar reaproveitável por engano.
@@ -62,7 +67,7 @@ export function useEmpresaAtiva() {
   // (qualquer contador, incluindo interna_plataforma) -- mesmo seletor do contador, carteira
   // é o sistema inteiro em vez de uma carteira só (2026-12-21).
   useEffect(() => {
-    if (!ehContador && !ehPlataforma) return;
+    if (!podeNavegarCarteira) return;
 
     function carregarCarteira() {
       setCarregandoCarteira(true);
@@ -71,6 +76,8 @@ export function useEmpresaAtiva() {
           .then(([lista, propria]) => setCarteira(propria ? [{ ...propria, ehPropria: true }, ...lista] : lista))
           .finally(() => setCarregandoCarteira(false));
       } else {
+        // Só chega aqui SUPER_ADMIN literal (ver podeNavegarCarteira) -- único papel que
+        // GET /empresas sem contadorId de fato atende.
         listarEmpresas()
           .then((lista) => setCarteira(lista.map((empresa) => ({ ...empresa, ehPropria: empresa.tipo !== 'cliente' }))))
           .catch(() => setCarteira([]))
@@ -81,7 +88,7 @@ export function useEmpresaAtiva() {
     carregarCarteira();
     window.addEventListener(EVENTO_CARTEIRA_ATUALIZADA, carregarCarteira);
     return () => window.removeEventListener(EVENTO_CARTEIRA_ATUALIZADA, carregarCarteira);
-  }, [ehContador, ehPlataforma]);
+  }, [podeNavegarCarteira, ehContador]);
 
   // Plataforma sem nada persistido ainda (primeiro login, ou localStorage limpo) cai no
   // workspace fixo da própria Jota por default -- só nessa hora. Diferente do comportamento
@@ -104,10 +111,10 @@ export function useEmpresaAtiva() {
   // do contador, ou excluída do sistema no caso da plataforma), limpa em vez de deixar um
   // id órfão.
   useEffect(() => {
-    if ((!ehContador && !ehPlataforma) || !carteira || !empresaAtivaPersistida) return;
+    if (!podeNavegarCarteira || !carteira || !empresaAtivaPersistida) return;
     const aindaExiste = carteira.some((e) => e.id === empresaAtivaPersistida.id);
     if (!aindaExiste) dispatch(limparEmpresaAtiva());
-  }, [ehContador, ehPlataforma, carteira, empresaAtivaPersistida, dispatch]);
+  }, [podeNavegarCarteira, carteira, empresaAtivaPersistida, dispatch]);
 
   const empresaId = ehContador || ehPlataforma ? empresaAtivaPersistida?.id ?? null : empresaFixaDeUsuarioEmpresa;
 
@@ -122,8 +129,11 @@ export function useEmpresaAtiva() {
     empresaAtiva: ehContador || ehPlataforma ? empresaAtivaPersistida : null,
     ehContador,
     // Distinto de ehContador -- usado onde a UI precisa saber "é visão JOTA CONTÁBIL" (ex:
-    // título/link do Header), mesmo agora que plataforma também tem carteira pra escolher.
+    // título/link do Header), mesmo agora que nem todo escopo plataforma navega carteira.
     ehPlataforma,
+    // Só true pra quem realmente tem carteira pra escolher (contador, ou SUPER_ADMIN
+    // literal) -- usado pelo Header pra decidir se mostra o seletor de empresa.
+    podeNavegarCarteira,
     precisaSelecionarEmpresa: (ehContador || ehPlataforma) && !empresaId,
     carteira: carteira ?? [],
     carregandoCarteira,

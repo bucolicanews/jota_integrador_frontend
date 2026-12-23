@@ -13,6 +13,7 @@ function mapearSessaoParaUsuario(session) {
     email: session.user.email,
     papel: metadata.papel ?? null,
     escopo: metadata.escopo ?? null,
+    nuncaRestringe: metadata.nunca_restringe ?? false,
     contadorId: metadata.contador_id ?? null,
     empresaId: metadata.empresa_id ?? null,
     metodo2fa: metadata.metodo_2fa ?? 'nenhum',

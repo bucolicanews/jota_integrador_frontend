@@ -137,7 +137,7 @@ function Sininho() {
 export default function Header() {
   const [sheetAberto, setSheetAberto] = useState(false);
   const { usuario } = useAutenticacao();
-  const { empresaId, empresaAtiva, carteira, carregandoCarteira, ehContador, ehPlataforma, selecionarEmpresa } = useEmpresaAtiva();
+  const { empresaId, empresaAtiva, carteira, carregandoCarteira, ehContador, ehPlataforma, podeNavegarCarteira, selecionarEmpresa } = useEmpresaAtiva();
   // Plataforma resolve pro workspace interno fixo da própria Jota (useEmpresaAtiva.js) --
   // isso NÃO é um saldo de créditos de verdade, admin não compra/consome crédito SERPRO,
   // então o indicador nunca aparece pra esse papel.
@@ -153,9 +153,9 @@ export default function Header() {
   const [contadoresFiltro, setContadoresFiltro] = useState<any[]>([]);
   const [filtroContadorId, setFiltroContadorId] = useState('');
   useEffect(() => {
-    if (!ehPlataforma) return;
+    if (!podeNavegarCarteira || !ehPlataforma) return;
     listarContadores().then(setContadoresFiltro).catch(() => setContadoresFiltro([]));
-  }, [ehPlataforma]);
+  }, [podeNavegarCarteira, ehPlataforma]);
   const carteiraFiltrada = filtroContadorId ? carteira.filter((empresa: any) => empresa.contadorId === filtroContadorId) : carteira;
 
   // Contador e plataforma (admin) têm empresa própria (interna_contador/interna_plataforma)
@@ -268,9 +268,12 @@ export default function Header() {
 
       {/* Select de empresa em linha própria, largura total -- antes disputava espaço com
           os ícones na mesma linha e estourava a tela no mobile (bug real, contador logado).
-          Admin (ehPlataforma) ganha o mesmo seletor (2026-12-21) -- carteira é o sistema
-          inteiro (listarTodas), por isso o filtro por contador ao lado. */}
-      {(ehContador || ehPlataforma) && !ocultarSeletorEmpresa && (
+          SUPER_ADMIN literal ganha o mesmo seletor (2026-12-21) -- carteira é o sistema
+          inteiro (listarTodas), por isso o filtro por contador ao lado. ADMIN_FINANCEIRO/
+          ADMIN_SUPORTE/papel customizado de escopo plataforma NUNCA navegam carteira
+          (GET /empresas sem contadorId só atende SUPER_ADMIN) -- workspace fixo, sem
+          seletor nenhum, igual EMPRESARIO_DONO. */}
+      {podeNavegarCarteira && !ocultarSeletorEmpresa && (
         <div className="space-y-1.5 border-t px-5 py-2">
           {ehPlataforma && (
             <select

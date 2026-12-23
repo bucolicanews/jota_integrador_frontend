@@ -61,10 +61,14 @@ const FILTRO_PLATAFORMA = '__plataforma__';
 // de UI, o backend revalida tudo de novo.
 function opcoesPapelPara(papelCriador: string, todosOsPapeis: any[]) {
   if (papelCriador === 'SUPER_ADMIN') {
-    // Escopo 'contador' fica fora -- exige escolher QUAL contador, campo que não existe
-    // neste form (CONTADOR_DONO já tem fluxo próprio e mais completo em "Contadores";
-    // OPERADOR_CONTADOR é sempre criado pelo próprio contador).
-    return todosOsPapeis.filter((p) => p.escopo !== 'contador');
+    // Escopo 'plataforma' permitido de novo (passou a ter posse de verdade sobre a empresa
+    // interna_plataforma, ver temPosseDaEmpresa no backend) -- MAS só papel CUSTOMIZADO
+    // desse escopo, nunca os 3 papéis de SISTEMA (SUPER_ADMIN/ADMIN_FINANCEIRO/ADMIN_SUPORTE),
+    // que continuam exclusivos/especiais e só confundem aqui. Escopo 'contador' permitido
+    // (exceto CONTADOR_DONO em si, que tem fluxo próprio em "Contadores") -- o formulário
+    // pede qual contador abaixo (`precisaContador`).
+    const PAPEIS_DE_SISTEMA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE', 'CONTADOR_DONO'];
+    return todosOsPapeis.filter((p) => !PAPEIS_DE_SISTEMA.includes(p.nome));
   }
   if (papelCriador === 'CONTADOR_DONO') {
     // Nunca o próprio papel de dono (contador não cria outro dono do próprio escritório).
@@ -81,17 +85,20 @@ interface DadosNovoUsuario {
   email: string;
   papel: string;
   empresaId?: string;
+  contadorId?: string;
 }
 
 function FormNovoUsuario({
   papelCriador,
   todosOsPapeis,
   empresas,
+  contadores,
   onSaveComplete,
 }: {
   papelCriador: string;
   todosOsPapeis: any[];
   empresas: any[];
+  contadores: any[];
   onSaveComplete: () => void;
 }) {
   const [erroGeral, setErroGeral] = useState<string | null>(null);
@@ -112,6 +119,9 @@ function FormNovoUsuario({
   const papelSelecionado = watch('papel');
   const escopoSelecionado = todosOsPapeis.find((p) => p.nome === papelSelecionado)?.escopo;
   const precisaEmpresa = escopoSelecionado === 'empresa' && papelCriador !== 'EMPRESARIO_DONO';
+  // Só SUPER_ADMIN vê este campo -- CONTADOR_DONO resolve pro próprio contador sozinho
+  // (resolverVinculoPermitido no backend), não precisa escolher.
+  const precisaContador = escopoSelecionado === 'contador' && papelCriador === 'SUPER_ADMIN';
   const ehPlataforma = escopoSelecionado === 'plataforma';
 
   useEffect(() => {
@@ -124,6 +134,10 @@ function FormNovoUsuario({
       setErroGeral('Selecione a empresa.');
       return;
     }
+    if (precisaContador && !dados.contadorId) {
+      setErroGeral('Selecione o contador.');
+      return;
+    }
     if (ehPlataforma && !confirmouPlataforma) {
       setErroGeral('Confirme que entendeu o aviso acima antes de criar um usuário de plataforma.');
       return;
@@ -134,6 +148,7 @@ function FormNovoUsuario({
         email: dados.email,
         papel: dados.papel,
         empresaId: precisaEmpresa ? dados.empresaId : undefined,
+        contadorId: precisaContador ? dados.contadorId : undefined,
       });
       setLinkGerado(resultado.linkAcesso);
     } catch (e: any) {
@@ -225,6 +240,33 @@ function FormNovoUsuario({
               </Select>
             )}
           />
+        </div>
+      )}
+
+      {precisaContador && (
+        <div className="space-y-1.5">
+          <Label>Contador *</Label>
+          <Controller
+            control={control}
+            name="contadorId"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione o contador" />
+                </SelectTrigger>
+                <SelectContent>
+                  {contadores.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.nome ?? c.razaoSocial}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+          <p className="text-xs text-muted-foreground">
+            Pra criar um operador do próprio escritório da Jota ("Jota Contabilidade"), selecione esse contador aqui.
+          </p>
         </div>
       )}
 
@@ -787,6 +829,7 @@ export default function GerenciarUsuarios() {
               papelCriador={papelAtual}
               todosOsPapeis={todosOsPapeis}
               empresas={empresas}
+              contadores={contadores}
               onSaveComplete={() => {
                 setDialogNovoAberto(false);
                 carregar();
