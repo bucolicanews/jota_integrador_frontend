@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAutenticacao } from './useAutenticacao';
 import { listarEmpresas, obterEmpresaInterna } from '../servicos/empresas';
+import { listarPermissoesUsuario } from '../servicos/usuarios';
 import { definirEmpresaAtiva, limparEmpresaAtiva } from '../store/empresaAtivaSlice';
 
 // Cada chamada de useEmpresaAtiva() tem seu próprio estado de carteira (useState local,
@@ -44,12 +45,28 @@ export function useEmpresaAtiva() {
   const ehContador = Boolean(usuario && usuario.escopo === 'contador');
   const ehPlataforma = Boolean(usuario && usuario.escopo === 'plataforma');
   const empresaFixaDeUsuarioEmpresa = !ehContador && !ehPlataforma ? usuario?.empresaId ?? null : null;
-  // GET /empresas sem contadorId (lista TODAS as empresas do sistema) só funciona de
-  // verdade pro SUPER_ADMIN literal -- ADMIN_FINANCEIRO/ADMIN_SUPORTE/qualquer papel
-  // customizado de escopo plataforma sempre toma 400 ("sem contadorId vinculado") lá,
-  // igual contador/empresa comum não navegam carteira nenhuma. Pra esses, o workspace é
-  // fixo (interna_plataforma, resolvido abaixo) -- nunca tentar carregar/mostrar carteira.
-  const podeNavegarCarteira = Boolean(ehContador || (usuario && usuario.papel === 'SUPER_ADMIN'));
+
+  // Dono do escopo (CONTADOR_DONO/SUPER_ADMIN, nuncaRestringe=true) sempre navega a
+  // própria carteira -- não se autolimita. Operador (nuncaRestringe=false, papel de
+  // sistema OU customizado) só se a permissão carteira_empresas:visualizar foi
+  // deliberadamente concedida -- opt-in, nem todo operador deveria dar assessoria a
+  // outra empresa/contador, a maioria fica restrita à própria empresa (pedido do
+  // usuário 2026-12-23).
+  const ehDonoDoEscopo = Boolean(usuario?.nuncaRestringe) && (ehContador || ehPlataforma);
+  const restrito = Boolean(usuario && !usuario.nuncaRestringe);
+  const [temPermissaoCarteira, setTemPermissaoCarteira] = useState(null);
+
+  useEffect(() => {
+    if (!restrito || !usuario?.id || (!ehContador && !ehPlataforma)) {
+      setTemPermissaoCarteira(null);
+      return;
+    }
+    listarPermissoesUsuario(usuario.id)
+      .then((dados) => setTemPermissaoCarteira(dados.concedidas.some((p) => p.chave === 'carteira_empresas:visualizar')))
+      .catch(() => setTemPermissaoCarteira(false));
+  }, [restrito, usuario?.id, ehContador, ehPlataforma]);
+
+  const podeNavegarCarteira = ehDonoDoEscopo || temPermissaoCarteira === true;
 
   // Dono trocou (outro usuário logado nesse navegador, ou nenhum usuário ainda) --
   // descarta o resíduo do usuário anterior em vez de deixar reaproveitável por engano.
@@ -76,8 +93,9 @@ export function useEmpresaAtiva() {
           .then(([lista, propria]) => setCarteira(propria ? [{ ...propria, ehPropria: true }, ...lista] : lista))
           .finally(() => setCarregandoCarteira(false));
       } else {
-        // Só chega aqui SUPER_ADMIN literal (ver podeNavegarCarteira) -- único papel que
-        // GET /empresas sem contadorId de fato atende.
+        // Escopo plataforma com podeNavegarCarteira=true (SUPER_ADMIN sempre, ou
+        // operador com carteira_empresas:visualizar concedida) -- GET /empresas sem
+        // contadorId lista todas as empresas do sistema pra qualquer escopo plataforma.
         listarEmpresas()
           .then((lista) => setCarteira(lista.map((empresa) => ({ ...empresa, ehPropria: empresa.tipo !== 'cliente' }))))
           .catch(() => setCarteira([]))
@@ -131,8 +149,8 @@ export function useEmpresaAtiva() {
     // Distinto de ehContador -- usado onde a UI precisa saber "é visão JOTA CONTÁBIL" (ex:
     // título/link do Header), mesmo agora que nem todo escopo plataforma navega carteira.
     ehPlataforma,
-    // Só true pra quem realmente tem carteira pra escolher (contador, ou SUPER_ADMIN
-    // literal) -- usado pelo Header pra decidir se mostra o seletor de empresa.
+    // Só true pra dono do escopo (sempre) ou operador com carteira_empresas:visualizar
+    // concedida (opt-in) -- usado pelo Header pra decidir se mostra o seletor de empresa.
     podeNavegarCarteira,
     precisaSelecionarEmpresa: (ehContador || ehPlataforma) && !empresaId,
     carteira: carteira ?? [],
