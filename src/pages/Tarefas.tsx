@@ -77,7 +77,6 @@ import {
 import { listarUsuarios } from '../servicos/usuarios';
 import { showError, showSuccess } from '../utils/toast';
 
-const PAPEIS_DONO = ['SUPER_ADMIN', 'CONTADOR_DONO', 'EMPRESARIO_DONO'];
 const ROTULO_PRIORIDADE: Record<string, { texto: string; variante: any }> = {
   baixa: { texto: 'Baixa', variante: 'secondary' },
   media: { texto: 'Média', variante: 'warning' },
@@ -1245,7 +1244,10 @@ function PipelineTarefas({ empresaId, tarefas, todasColunas, membros }: { empres
 export default function Tarefas() {
   const { usuario } = useSelector((state: any) => state.autenticacao);
   const { empresaId, ehContador, ehPlataforma } = useEmpresaAtiva();
-  const ehDono = PAPEIS_DONO.includes(usuario?.papel);
+  // Dono/sistema (nuncaRestringe) gerencia quadros/colunas do quadro inteiro -- não é
+  // mais lista fixa de nome de papel (papel customizado nunca batia, mesma família de
+  // bug corrigida no resto do projeto hoje).
+  const ehDono = Boolean(usuario?.nuncaRestringe);
 
   const [quadros, setQuadros] = useState<any[]>([]);
   const [quadroSelecionadoId, setQuadroSelecionadoId] = useState<string | null>(null);
