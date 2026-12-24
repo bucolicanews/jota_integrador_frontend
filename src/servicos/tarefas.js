@@ -28,6 +28,7 @@ export const moverTarefa = (empresaId, id, colunaId, ordem, responsavelId) =>
 export const excluirTarefa = (empresaId, id) => api.delete(`${base(empresaId)}/${id}`);
 export const listarHistoricoTarefa = (empresaId, id) => api.get(`${base(empresaId)}/${id}/historico`);
 export const listarFeedTarefas = (empresaId) => api.get(`${base(empresaId)}/feed`);
+export const listarFeedDaTarefa = (empresaId, id) => api.get(`${base(empresaId)}/${id}/feed`);
 
 // Comentários -------------------------------------------------------------
 export const listarComentariosTarefa = (empresaId, id) => api.get(`${base(empresaId)}/${id}/comentarios`);

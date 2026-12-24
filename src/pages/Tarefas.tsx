@@ -63,11 +63,10 @@ import {
   excluirComentarioTarefa,
   excluirQuadro,
   excluirTarefa,
-  listarAnexosTarefa,
   listarComentariosTarefa,
   listarEquipeTarefa,
+  listarFeedDaTarefa,
   listarFeedTarefas,
-  listarHistoricoTarefa,
   listarQuadros,
   listarTarefas,
   moverTarefa,
@@ -475,6 +474,7 @@ function FormTarefa({
   colunaId,
   quadros,
   membros,
+  usuarioAtualId,
   onSalvo,
 }: {
   empresaId: string;
@@ -482,16 +482,21 @@ function FormTarefa({
   colunaId: string | null;
   quadros: any[];
   membros: any[];
+  usuarioAtualId?: string;
   onSalvo: () => void;
 }) {
   const isEditing = !!tarefa;
   const todasColunas = quadros.flatMap((q) => q.colunas);
 
-  const [historico, setHistorico] = useState<any[]>([]);
-  const [carregandoHistorico, setCarregandoHistorico] = useState(isEditing);
-  const [anexos, setAnexos] = useState<any[]>([]);
-  const [carregandoAnexos, setCarregandoAnexos] = useState(isEditing);
+  // Atividade = comentário+anexo+movimentação+atribuição mesclados em ordem cronológica
+  // (mais recente primeiro, já vem assim do backend) -- layout único de timeline por
+  // tarefa, igual EspoCRM, em vez das 3 seções separadas que existiam antes.
+  const [eventos, setEventos] = useState<any[]>([]);
+  const [carregandoEventos, setCarregandoEventos] = useState(isEditing);
   const [enviandoAnexo, setEnviandoAnexo] = useState(false);
+  const [rascunhoComentario, setRascunhoComentario] = useState('');
+  const [enviandoComentario, setEnviandoComentario] = useState(false);
+  const podeComentar = tarefa?.atribuidoA === usuarioAtualId;
   const [excluindo, setExcluindo] = useState(false);
   const [equipe, setEquipe] = useState<any[]>([]);
   const [carregandoEquipe, setCarregandoEquipe] = useState(isEditing);
@@ -520,16 +525,17 @@ function FormTarefa({
     },
   });
 
+  function carregarEventos() {
+    setCarregandoEventos(true);
+    listarFeedDaTarefa(empresaId, tarefa.id)
+      .then(setEventos)
+      .catch(() => {})
+      .finally(() => setCarregandoEventos(false));
+  }
+
   useEffect(() => {
     if (!isEditing) return;
-    listarHistoricoTarefa(empresaId, tarefa.id)
-      .then(setHistorico)
-      .catch(() => {})
-      .finally(() => setCarregandoHistorico(false));
-    listarAnexosTarefa(empresaId, tarefa.id)
-      .then(setAnexos)
-      .catch(() => {})
-      .finally(() => setCarregandoAnexos(false));
+    carregarEventos();
     listarEquipeTarefa(empresaId, tarefa.id)
       .then(setEquipe)
       .catch(() => {})
@@ -610,14 +616,55 @@ function FormTarefa({
     if (!arquivo) return;
     setEnviandoAnexo(true);
     try {
-      const novo = await adicionarAnexoTarefa(empresaId, tarefa.id, arquivo);
-      setAnexos((atual) => [...atual, novo]);
+      await adicionarAnexoTarefa(empresaId, tarefa.id, arquivo);
+      carregarEventos();
     } catch (e: any) {
       showError(e.message ?? 'Não foi possível enviar o anexo');
     } finally {
       setEnviandoAnexo(false);
       evento.target.value = '';
     }
+  }
+
+  async function enviarComentario() {
+    if (!rascunhoComentario.trim()) return;
+    setEnviandoComentario(true);
+    try {
+      await criarComentarioTarefa(empresaId, tarefa.id, rascunhoComentario.trim());
+      setRascunhoComentario('');
+      carregarEventos();
+    } catch (e: any) {
+      showError(e.message ?? 'Não foi possível comentar');
+    } finally {
+      setEnviandoComentario(false);
+    }
+  }
+
+  function nomeDe(usuarioId: string | null): string {
+    if (!usuarioId) return 'ninguém';
+    return membros.find((m) => m.id === usuarioId)?.nome ?? 'Usuário';
+  }
+
+  function linhaDoEvento(evt: any): { icone: JSX.Element; texto: string } {
+    if (evt.tipo === 'comentario') {
+      return { icone: <MessageSquare className="h-4 w-4 text-primary" />, texto: `${nomeDe(evt.comentario.autorId)} comentou` };
+    }
+    if (evt.tipo === 'anexo') {
+      return { icone: <Paperclip className="h-4 w-4 text-primary" />, texto: `${nomeDe(evt.anexo.criadoPor)} anexou um arquivo` };
+    }
+    if (evt.tipo === 'atribuicao') {
+      const paraId = evt.atribuicao.paraUsuarioId;
+      return {
+        icone: <UserPlus className="h-4 w-4 text-primary" />,
+        texto: paraId
+          ? `${nomeDe(evt.atribuicao.atribuidoPor)} atribuiu a tarefa a ${nomeDe(paraId)}`
+          : `${nomeDe(evt.atribuicao.atribuidoPor)} removeu a atribuição`,
+      };
+    }
+    // movimentacao
+    const origem = todasColunas.find((c: any) => c.id === evt.movimento.colunaOrigemId)?.nome ?? 'criação';
+    const destino = todasColunas.find((c: any) => c.id === evt.movimento.colunaDestinoId)?.nome ?? '—';
+    return { icone: <History className="h-4 w-4 text-primary" />, texto: `${nomeDe(evt.movimento.movidoPor)} moveu de "${origem}" para "${destino}"` };
   }
 
   async function abrirAnexo(anexo: any) {
@@ -812,47 +859,59 @@ function FormTarefa({
       )}
 
       {isEditing && (
-        <div className="space-y-1.5 rounded-md border p-2">
+        <div className="space-y-2 rounded-md border p-2">
           <Label className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
-            <Paperclip className="h-3.5 w-3.5" /> Anexos
+            <MessageSquare className="h-3.5 w-3.5" /> Atividade
           </Label>
-          {carregandoAnexos ? (
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          ) : (
-            <ul className="space-y-1 text-xs">
-              {anexos.length === 0 && <li className="text-muted-foreground">Nenhum anexo ainda.</li>}
-              {anexos.map((anexo) => (
-                <li key={anexo.id}>
-                  <button type="button" className="text-primary hover:underline" onClick={() => abrirAnexo(anexo)}>
-                    {anexo.nomeArquivo}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <input type="file" onChange={enviarAnexo} disabled={enviandoAnexo} className="text-xs" />
-        </div>
-      )}
 
-      {isEditing && (
-        <div className="space-y-1.5 rounded-md border p-2">
-          <Label className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
-            <History className="h-3.5 w-3.5" /> Histórico
-          </Label>
-          {carregandoHistorico ? (
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          ) : historico.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Sem movimentação ainda.</p>
+          {podeComentar ? (
+            <div className="flex gap-1.5">
+              <Textarea
+                rows={2}
+                placeholder="Escrever um comentário..."
+                className="text-sm"
+                value={rascunhoComentario}
+                onChange={(e) => setRascunhoComentario(e.target.value)}
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={enviandoComentario || !rascunhoComentario.trim()}
+                onClick={enviarComentario}
+              >
+                {enviandoComentario ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Enviar'}
+              </Button>
+            </div>
           ) : (
-            <ul className="space-y-1 text-xs text-muted-foreground">
-              {historico.map((movimento) => {
-                const origem = todasColunas.find((c: any) => c.id === movimento.colunaOrigemId)?.nome ?? 'criação';
-                const destino = todasColunas.find((c: any) => c.id === movimento.colunaDestinoId)?.nome ?? '—';
-                const responsavel = membros.find((m) => m.id === movimento.responsavelId)?.nome;
+            <p className="text-xs text-muted-foreground">Só quem está atribuído a esta tarefa pode comentar.</p>
+          )}
+
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Paperclip className="h-3.5 w-3.5" /> Anexar arquivo:
+            <input type="file" onChange={enviarAnexo} disabled={enviandoAnexo} className="text-xs" />
+          </div>
+
+          {carregandoEventos ? (
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          ) : eventos.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Nada aconteceu ainda.</p>
+          ) : (
+            <ul className="max-h-64 space-y-2 overflow-y-auto text-xs">
+              {eventos.map((evt, indice) => {
+                const { icone, texto } = linhaDoEvento(evt);
                 return (
-                  <li key={movimento.id}>
-                    {new Date(movimento.criadoEm).toLocaleString('pt-BR')} -- {origem} → {destino}
-                    {responsavel ? ` (responsável: ${responsavel})` : ''}
+                  <li key={indice} className="flex items-start gap-2 rounded border p-2">
+                    {icone}
+                    <div className="flex-1 space-y-0.5">
+                      <p className="font-medium">{texto}</p>
+                      {evt.tipo === 'comentario' && <p className="whitespace-pre-wrap">{evt.comentario.corpo}</p>}
+                      {evt.tipo === 'anexo' && (
+                        <button type="button" className="text-primary hover:underline" onClick={() => abrirAnexo(evt.anexo)}>
+                          {evt.anexo.nomeArquivo}
+                        </button>
+                      )}
+                      <p className="text-muted-foreground">{new Date(evt.criadoEm).toLocaleString('pt-BR')}</p>
+                    </div>
                   </li>
                 );
               })}
@@ -1403,6 +1462,7 @@ export default function Tarefas() {
               colunaId={colunaParaNovaTarefa}
               quadros={quadros}
               membros={membros}
+              usuarioAtualId={usuario?.id}
               onSalvo={() => {
                 setDialogTarefaAberto(false);
                 carregar();
