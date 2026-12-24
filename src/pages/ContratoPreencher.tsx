@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
-import { obterModeloContrato, preVisualizarContrato, criarContrato } from '../servicos/contratos';
+import { obterModeloContrato, obterContrato, preVisualizarContrato, criarContrato, atualizarContrato } from '../servicos/contratos';
 import { listarClientes } from '../servicos/clientes';
 import { extrairTagsDoTemplate } from '../utils/renderizarTags';
 import { showError, showSuccess } from '../utils/toast';
@@ -26,8 +26,9 @@ const hoje = () => new Date().toISOString().slice(0, 10);
 
 export default function ContratoPreencher() {
   const { empresaId } = useEmpresaAtiva();
-  const { modeloId } = useParams();
+  const { modeloId, contratoEditId } = useParams();
   const navigate = useNavigate();
+  const emEdicao = Boolean(contratoEditId);
 
   const [modelo, setModelo] = useState<any | null>(null);
   const [clientes, setClientes] = useState<any[]>([]);
@@ -51,16 +52,53 @@ export default function ContratoPreencher() {
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!empresaId || !modeloId) return;
-    Promise.all([obterModeloContrato(empresaId, modeloId), listarClientes(empresaId, true)])
-      .then(([m, cs]) => {
+    if (!empresaId) return;
+    if (!emEdicao) {
+      if (!modeloId) return;
+      Promise.all([obterModeloContrato(empresaId, modeloId), listarClientes(empresaId, true)])
+        .then(([m, cs]) => {
+          setModelo(m);
+          setTitulo(m.titulo);
+          setClientes(cs);
+        })
+        .catch((e) => showError(e.message))
+        .finally(() => setCarregando(false));
+      return;
+    }
+    // Edição: o modelo é o do contrato já existente (nunca escolhido de novo aqui -- o
+    // texto do template só muda em "modelos"). Carrega contrato + modelo + clientes juntos
+    // pra já achar o cliente certo na lista (ver resolução de empresaContraparteId abaixo).
+    obterContrato(empresaId, contratoEditId)
+      .then(async (c: any) => {
+        const [m, cs] = await Promise.all([obterModeloContrato(empresaId, c.modeloId), listarClientes(empresaId, true)]);
         setModelo(m);
-        setTitulo(m.titulo);
         setClientes(cs);
+        setTitulo(c.titulo);
+        if (c.clienteId) {
+          setClienteId(c.clienteId);
+        } else if (c.empresaContraparteId) {
+          // Contrato cross-tenant não guarda clienteId -- acha na carteira o cliente cuja
+          // empresa vinculada é a contraparte (mesma derivação inversa da criação).
+          const clienteVinculado = cs.find((cli: any) => cli.empresaVinculadaId === c.empresaContraparteId);
+          if (clienteVinculado) setClienteId(clienteVinculado.id);
+        }
+        const tagsCustomizadas: Record<string, string> = {};
+        for (const [k, v] of Object.entries(c.valoresTags ?? {})) {
+          if (!TAGS_SISTEMA.includes(k)) tagsCustomizadas[k] = v as string;
+        }
+        setValoresManuais(tagsCustomizadas);
+        setComValor(c.valorTotal != null);
+        if (c.valorTotal != null) setValorTotal(String(c.valorTotal));
+        setCobrancaBloqueioAutomatico(Boolean(c.cobrancaBloqueioAutomatico));
+        // incluirValorPlano fica falso aqui de propósito -- c.valorTotal já inclui o preço do
+        // plano se estava ligado antes, e não dá pra recuperar o valor "sem plano" original
+        // só com o que o contrato guarda. Reativar o switch somaria o plano de novo, em cima.
+        // modo/parcelas/vencimento/intervalo também não ficam nessa tabela (vivem em
+        // contas_receber) -- usuário confirma de novo se o contrato tiver valor.
       })
       .catch((e) => showError(e.message))
       .finally(() => setCarregando(false));
-  }, [empresaId, modeloId]);
+  }, [empresaId, modeloId, contratoEditId, emEdicao]);
 
   const tagsManuais = useMemo(() => {
     if (!modelo) return [];
@@ -80,11 +118,11 @@ export default function ContratoPreencher() {
   }, [temEmpresaVinculada, comValor]);
 
   useEffect(() => {
-    if (!empresaId || !modeloId || !clienteId) return;
+    if (!empresaId || !modelo || !clienteId) return;
     setGerandoPreview(true);
     const timeout = setTimeout(() => {
       preVisualizarContrato(empresaId, {
-        modeloId,
+        modeloId: modelo.id,
         clienteId,
         valoresTagsManuais: valoresManuais,
         valorTotal: comValor && valorTotal ? Number(valorTotal) : undefined,
@@ -98,9 +136,9 @@ export default function ContratoPreencher() {
         .finally(() => setGerandoPreview(false));
     }, 400);
     return () => clearTimeout(timeout);
-  }, [empresaId, modeloId, clienteId, valoresManuais, comValor, valorTotal, modoParcelamento, quantidadeParcelas, primeiroVencimento, temEmpresaVinculada, incluirValorPlano]);
+  }, [empresaId, modelo, clienteId, valoresManuais, comValor, valorTotal, modoParcelamento, quantidadeParcelas, primeiroVencimento, temEmpresaVinculada, incluirValorPlano]);
 
-  async function criar() {
+  async function salvar() {
     if (!clienteId) {
       setErro('Selecione um cliente');
       return;
@@ -112,9 +150,13 @@ export default function ContratoPreencher() {
     setErro(null);
     setSalvando(true);
     try {
-      const resultado: any = await criarContrato(empresaId!, {
-        modeloId,
-        clienteId,
+      // Cliente vinculado a uma empresa da carteira + contrato com valor: manda
+      // empresaContraparteId em vez de clienteId pra acionar emitirCobrancaInterna no
+      // backend (gera contas a pagar na empresa, além do contas a receber de sempre).
+      const usaCobrancaInterna = temEmpresaVinculada && comValor;
+      const payload = {
+        clienteId: usaCobrancaInterna ? undefined : clienteId,
+        empresaContraparteId: usaCobrancaInterna ? clienteSelecionado!.empresaVinculadaId : undefined,
         titulo,
         valoresTagsManuais: valoresManuais,
         valorTotal: comValor ? Number(valorTotal) : undefined,
@@ -128,11 +170,18 @@ export default function ContratoPreencher() {
           : undefined,
         incluirValorPlano: temEmpresaVinculada && incluirValorPlano,
         cobrancaBloqueioAutomatico: temEmpresaVinculada && cobrancaBloqueioAutomatico,
-      });
-      showSuccess('Contrato criado com sucesso.');
-      navigate(`/contratos/${resultado.id}`);
+      };
+      if (emEdicao) {
+        await atualizarContrato(empresaId!, contratoEditId!, payload);
+        showSuccess('Contrato atualizado.');
+        navigate(`/contratos/${contratoEditId}`);
+      } else {
+        const resultado: any = await criarContrato(empresaId!, { modeloId, ...payload });
+        showSuccess('Contrato criado com sucesso.');
+        navigate(`/contratos/${resultado.id}`);
+      }
     } catch (e: any) {
-      setErro(e.message ?? 'Não foi possível criar o contrato');
+      setErro(e.message ?? (emEdicao ? 'Não foi possível salvar as alterações' : 'Não foi possível criar o contrato'));
     } finally {
       setSalvando(false);
     }
@@ -152,10 +201,10 @@ export default function ContratoPreencher() {
 
   return (
     <LayoutPrincipal>
-      <Link to="/contratos/novo" className="mb-1 flex items-center text-sm text-muted-foreground hover:underline">
-        <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Escolher outro modelo
+      <Link to={emEdicao ? `/contratos/${contratoEditId}` : '/contratos/novo'} className="mb-1 flex items-center text-sm text-muted-foreground hover:underline">
+        <ArrowLeft className="mr-1 h-3.5 w-3.5" /> {emEdicao ? 'Voltar pro contrato' : 'Escolher outro modelo'}
       </Link>
-      <h1 className="mb-6 text-2xl font-bold md:text-3xl">Preencher: {modelo?.titulo}</h1>
+      <h1 className="mb-6 text-2xl font-bold md:text-3xl">{emEdicao ? 'Editar contrato' : `Preencher: ${modelo?.titulo}`}</h1>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
@@ -196,6 +245,11 @@ export default function ContratoPreencher() {
 
             {comValor && (
               <div className="space-y-3 rounded-md border p-3">
+                {emEdicao && (
+                  <p className="text-xs text-muted-foreground">
+                    Confirme o parcelamento -- ele é refeito do zero ao salvar (a cobrança antiga é cancelada e uma nova é emitida).
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label>Valor total *</Label>
@@ -249,9 +303,9 @@ export default function ContratoPreencher() {
 
             {erro && <p className="text-sm text-destructive">{erro}</p>}
 
-            <Button className="w-full" disabled={salvando || !clienteId} onClick={criar}>
+            <Button className="w-full" disabled={salvando || !clienteId} onClick={salvar}>
               {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Criar contrato
+              {emEdicao ? 'Salvar alterações' : 'Criar contrato'}
             </Button>
           </CardContent>
         </Card>

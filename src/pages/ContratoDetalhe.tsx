@@ -12,18 +12,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
-import EditorTemplateTags from '../components/contratos/EditorTemplateTags';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import {
   obterContrato,
-  atualizarContrato,
   excluirContrato,
   bloquearContrato,
   desbloquearContrato,
   gerarLinkAssinatura,
   registrarAditivo,
   obterUrlSelfie,
-  obterCatalogoTags,
   relancarLancamentoContrato,
 } from '../servicos/contratos';
 import { showError, showSuccess } from '../utils/toast';
@@ -146,13 +143,6 @@ export default function ContratoDetalhe() {
   const [linkAssinatura, setLinkAssinatura] = useState<string | null>(null);
   const [urlSelfie, setUrlSelfie] = useState<string | null>(null);
   const [dialogAditivoAberto, setDialogAditivoAberto] = useState(false);
-  const [dialogEditarAberto, setDialogEditarAberto] = useState(false);
-  const [tituloEdicao, setTituloEdicao] = useState('');
-  const [conteudoEdicao, setConteudoEdicao] = useState('');
-  const [tipoConteudoEdicao, setTipoConteudoEdicao] = useState<'html' | 'texto'>('texto');
-  const [tagsEdicao, setTagsEdicao] = useState<string[]>([]);
-  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
-  const [erroEdicao, setErroEdicao] = useState<string | null>(null);
 
   function carregar() {
     if (!empresaId || !id) return;
@@ -200,38 +190,6 @@ export default function ContratoDetalhe() {
       showError(e.message);
     } finally {
       setProcessando(false);
-    }
-  }
-
-  function abrirEdicao() {
-    setTituloEdicao(contrato.titulo);
-    setConteudoEdicao(contrato.conteudoRenderizado);
-    // conteudoRenderizado não guarda o tipoConteudo original do modelo -- detecta pela
-    // presença de tag HTML (modelo Quill sempre gera <p>, texto simples nunca tem '<').
-    setTipoConteudoEdicao(/<[a-z][\s\S]*>/i.test(contrato.conteudoRenderizado) ? 'html' : 'texto');
-    setErroEdicao(null);
-    setDialogEditarAberto(true);
-    obterCatalogoTags(empresaId!)
-      .then((catalogo: any[]) => setTagsEdicao(catalogo.map((t) => t.nome)))
-      .catch(() => setTagsEdicao([]));
-  }
-
-  async function salvarEdicao() {
-    if (!tituloEdicao.trim()) {
-      setErroEdicao('Título é obrigatório');
-      return;
-    }
-    setErroEdicao(null);
-    setSalvandoEdicao(true);
-    try {
-      await atualizarContrato(empresaId!, id!, { titulo: tituloEdicao, conteudoRenderizado: conteudoEdicao });
-      showSuccess('Contrato atualizado.');
-      setDialogEditarAberto(false);
-      carregar();
-    } catch (e: any) {
-      setErroEdicao(e.message ?? 'Não foi possível salvar as alterações');
-    } finally {
-      setSalvandoEdicao(false);
     }
   }
 
@@ -330,7 +288,7 @@ export default function ContratoDetalhe() {
             </Button>
           ) : null}
           {podeEditar && (
-            <Button variant="outline" onClick={abrirEdicao}>
+            <Button variant="outline" onClick={() => navigate(`/contratos/${id}/editar`)}>
               <Edit className="mr-2 h-4 w-4" /> Editar
             </Button>
           )}
@@ -421,33 +379,6 @@ export default function ContratoDetalhe() {
       </div>
 
       <DialogAditivo aberto={dialogAditivoAberto} onOpenChange={setDialogAditivoAberto} empresaId={empresaId} contratoId={id} onSalvo={() => { setDialogAditivoAberto(false); carregar(); }} />
-
-      <Dialog open={dialogEditarAberto} onOpenChange={setDialogEditarAberto}>
-        <DialogContent className="max-w-md md:max-w-[70%]">
-          <DialogHeader>
-            <DialogTitle>Editar contrato</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label>Título *</Label>
-              <Input value={tituloEdicao} onChange={(e) => setTituloEdicao(e.target.value)} />
-            </div>
-            <EditorTemplateTags
-              conteudo={conteudoEdicao}
-              onConteudoChange={setConteudoEdicao}
-              tipoConteudo={tipoConteudoEdicao}
-              onTipoConteudoChange={setTipoConteudoEdicao}
-              tags={tagsEdicao}
-              label="Conteúdo do contrato"
-            />
-            {erroEdicao && <p className="text-sm text-destructive">{erroEdicao}</p>}
-            <Button className="w-full" disabled={salvandoEdicao} onClick={salvarEdicao}>
-              {salvandoEdicao && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Salvar alterações
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </LayoutPrincipal>
   );
 }

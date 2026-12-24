@@ -287,13 +287,15 @@ export default function ContabilAdminEmpresas() {
         >
           Créditos
         </button>
-        <button
-          onClick={() => setModalVirarCliente(empresa)}
-          title="Cadastra esta empresa como cliente, pra poder gerar contrato pra ela"
-          className="rounded-md border border-purple-300 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
-        >
-          Virar cliente
-        </button>
+        {!empresa.bloqueado && (
+          <button
+            onClick={() => setModalVirarCliente(empresa)}
+            title="Cadastra esta empresa como cliente, pra poder gerar contrato pra ela"
+            className="rounded-md border border-purple-300 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-50"
+          >
+            Virar cliente
+          </button>
+        )}
         {ehSuperAdmin &&
           (empresa.bloqueado ? (
             <button
