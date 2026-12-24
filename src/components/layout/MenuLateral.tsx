@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
 import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Rss, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
-import { useModulosLicenciados } from '../../hooks/useModulosLicenciados';
+import { usePermissaoRecurso } from '../../hooks/usePermissaoRecurso';
 import { useRegimeTributarioAtivo } from '../../hooks/useRegimeTributarioAtivo';
-import { listarPermissoesUsuario } from '../../servicos/usuarios';
 
 // Sem acento, sem caixa -- mesmo princípio da busca rápida de produtos do DeliveryHub
 // e da busca de notas fiscais (src/pages/NotasFiscais.tsx).
@@ -69,6 +68,10 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Geral',
     itens: [
       { nome: 'Painel', caminho: '/painel', icone: Home },
+      // Nunca gated por módulo -- resolve só pelo vínculo do token (empresa/contador/
+      // plataforma), mesmo princípio de "Carteira de Empresas" logo abaixo, só que sem
+      // exigir permissão granular própria (ver PainelFiscalController, sem @Papeis/@ExigirPermissao).
+      { nome: 'Painel Fiscal', caminho: '/painel-fiscal', icone: ReceiptText },
       { nome: 'Carteira de Empresas', caminho: '/contabil/empresas', icone: LayoutDashboard, escopos: ESCOPOS_CARTEIRA, recurso: 'carteira_empresas' },
       { nome: 'Minha Empresa', caminho: '/fiscal', icone: Building2, papeis: ['EMPRESARIO_DONO'] },
       { nome: 'Créditos', caminho: '/creditos', icone: Coins, papeis: ['EMPRESARIO_DONO'] },
@@ -99,6 +102,7 @@ const SECOES_MENU: SecaoMenu[] = [
   {
     titulo: 'Licenças',
     itens: [
+      { nome: 'Painel de Licenças', caminho: '/painel-licencas', icone: LayoutDashboard, modulo: 'licencas', recurso: 'licencas' },
       { nome: 'Licenças', caminho: '/licencas', icone: ShieldCheck, modulo: 'licencas', recurso: 'licencas' },
       { nome: 'Ativas', caminho: '/licencas/ativas', icone: ShieldCheck, modulo: 'licencas', recurso: 'licencas' },
       { nome: 'Atrasadas', caminho: '/licencas/atrasadas', icone: Clock, modulo: 'licencas', recurso: 'licencas' },
@@ -363,35 +367,12 @@ interface MenuLateralProps {
 
 export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
   const localizacao = useLocation();
-  const { temModulo } = useModulosLicenciados();
+  const { podeVer } = usePermissaoRecurso();
   const regimeAtivo = useRegimeTributarioAtivo();
   const { usuario } = useSelector((state: any) => state.autenticacao);
   const ehEmpresa = usuario?.escopo === 'empresa';
-  // Espelha papelExigeChecagemGranular() do backend (src/auth/dominio/permissao.ts) --
-  // deriva do claim `nunca_restringe` de verdade (qualquer papel, de sistema ou
-  // customizado), nunca mais uma lista fixa de nomes de papel.
-  const restrito = !!usuario && !usuario.nuncaRestringe;
-
-  // null enquanto não sabe (carregando ou não-restrito) -- itens com `recurso` ficam
-  // ocultos até resolver, nunca aparecem "de relance" pra depois desaparecer.
-  const [minhasPermissoes, setMinhasPermissoes] = useState<Set<string> | null>(null);
   const [busca, setBusca] = useState('');
   const buscaNormalizada = normalizarBusca(busca.trim());
-
-  useEffect(() => {
-    if (!restrito || !usuario?.id) {
-      setMinhasPermissoes(null);
-      return;
-    }
-    listarPermissoesUsuario(usuario.id)
-      .then((dados: any) => setMinhasPermissoes(new Set(dados.concedidas.map((p: any) => p.chave))))
-      .catch(() => setMinhasPermissoes(new Set()));
-  }, [restrito, usuario?.id]);
-
-  function temAcessoAoItem(item: ItemMenu): boolean {
-    if (!item.recurso || !restrito) return true;
-    return minhasPermissoes?.has(`${item.recurso}:visualizar`) ?? false;
-  }
 
   return (
     <nav className="flex h-full flex-col overflow-y-auto py-4">
@@ -414,10 +395,9 @@ export default function MenuLateral({ onLinkClick }: MenuLateralProps) {
         const secaoBate = buscaNormalizada !== '' && normalizarBusca(secao.titulo).includes(buscaNormalizada);
         const itensVisiveis = secao.itens.filter(
           (item) =>
-            (!item.modulo || PAPEIS_PLATAFORMA.includes(usuario?.papel) || temModulo(item.modulo)) &&
+            podeVer(item.modulo, item.recurso) &&
             (!item.papeis || item.papeis.includes(usuario?.papel)) &&
             (!item.escopos || usuario?.papel === 'SUPER_ADMIN' || item.escopos.includes(usuario?.escopo)) &&
-            temAcessoAoItem(item) &&
             // Título da seção bate (ex: "Simples Nacional") -- mostra todos os itens dela,
             // não só o que também bate no nome. Sem busca ou nome do item bate -- comportamento normal.
             (!buscaNormalizada || secaoBate || normalizarBusca(item.nome).includes(buscaNormalizada)),

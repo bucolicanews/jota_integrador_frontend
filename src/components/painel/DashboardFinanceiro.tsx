@@ -25,8 +25,11 @@ function TooltipGrafico({ active, payload }: any) {
 
 /**
  * Versão enxuta do DashboardFinanceiro do jotaCaixa -- KPIs + 2 gráficos (não os 3+debug
- * do original). Contas a Pagar/Receber/Bancos são núcleo (nunca gated por licença), então
- * este dashboard aparece pra todo mundo com uma empresa ativa, sem checagem de módulo.
+ * do original). Quem decide SE isso renderiza é Painel.tsx (módulo+permissão de
+ * contas_a_pagar E contas_a_receber, ver usePermissaoRecurso) -- bug real corrigido
+ * 2026-12-24, antes aparecia pra qualquer um com empresa ativa. Os `.catch(() => [])`
+ * abaixo continuam -- rede de segurança caso só 1 das 2 chamadas falhe por algum motivo
+ * (não é a autoridade real, só evita tela quebrada).
  */
 export default function DashboardFinanceiro({ empresaId }: { empresaId: string }) {
   const [carregando, setCarregando] = useState(true);

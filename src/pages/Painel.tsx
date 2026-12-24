@@ -18,15 +18,18 @@ import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import DashboardFinanceiro from '../components/painel/DashboardFinanceiro';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
-import { useModulosLicenciados } from '../hooks/useModulosLicenciados';
+import { usePermissaoRecurso } from '../hooks/usePermissaoRecurso';
 
 interface AtalhoModulo {
   nome: string;
   descricao: string;
   caminho: string;
   icone: React.ElementType;
-  // Ausente = núcleo, sempre visível (mesma regra do MenuLateral).
+  // Ambos ausentes = núcleo, sempre visível (mesma regra do MenuLateral). Presentes =
+  // precisa do módulo licenciado NA EMPRESA e da permissão concedida NO USUÁRIO (dono/
+  // sistema sempre passa) -- ver usePermissaoRecurso.
   modulo?: string;
+  recurso?: string;
 }
 
 interface SecaoAtalhos {
@@ -41,8 +44,8 @@ const SECOES: SecaoAtalhos[] = [
       { nome: 'Lançamentos', descricao: 'Lançamentos manuais em partida dobrada', caminho: '/lancamentos', icone: DollarSign },
       { nome: 'Conciliação Bancária', descricao: 'Importar extrato e conciliar transações', caminho: '/conciliacao-bancaria', icone: Landmark, modulo: 'conciliacao_bancaria' },
       { nome: 'Bancos', descricao: 'Contas de caixa/banco e saldo ao vivo', caminho: '/bancos', icone: Banknote, modulo: 'bancos' },
-      { nome: 'Contas a Pagar', descricao: 'Contas parceladas e pagamentos', caminho: '/contas-a-pagar', icone: Receipt },
-      { nome: 'Contas a Receber', descricao: 'Contas parceladas e recebimentos', caminho: '/contas-a-receber', icone: HandCoins },
+      { nome: 'Contas a Pagar', descricao: 'Contas parceladas e pagamentos', caminho: '/contas-a-pagar', icone: Receipt, modulo: 'contas_a_pagar', recurso: 'contas_a_pagar' },
+      { nome: 'Contas a Receber', descricao: 'Contas parceladas e recebimentos', caminho: '/contas-a-receber', icone: HandCoins, modulo: 'contas_a_receber', recurso: 'contas_a_receber' },
       { nome: 'Plano de Contas', descricao: 'Hierarquia de contas contábeis', caminho: '/plano-contas', icone: BookOpen },
     ],
   },
@@ -72,7 +75,11 @@ const SECOES: SecaoAtalhos[] = [
 
 export default function Painel() {
   const { empresaAtiva, empresaId } = useEmpresaAtiva();
-  const { temModulo } = useModulosLicenciados();
+  const { podeVer } = usePermissaoRecurso();
+  // "Financeiro" = contas a pagar E contas a receber, os dois módulo+permissão -- nunca
+  // mostrar o dashboard com dado financeiro real pra quem não tem essa dupla concedida,
+  // mesmo que tenha empresa ativa (bug real 2026-12-24: aparecia pra qualquer um).
+  const podeVerFinanceiro = podeVer('contas_a_pagar', 'contas_a_pagar') && podeVer('contas_a_receber', 'contas_a_receber');
 
   return (
     <LayoutPrincipal>
@@ -85,10 +92,10 @@ export default function Painel() {
         )}
       </div>
 
-      {empresaId && <DashboardFinanceiro empresaId={empresaId} />}
+      {empresaId && podeVerFinanceiro && <DashboardFinanceiro empresaId={empresaId} />}
 
       {SECOES.map((secao) => {
-        const itensVisiveis = secao.itens.filter((item) => !item.modulo || temModulo(item.modulo));
+        const itensVisiveis = secao.itens.filter((item) => podeVer(item.modulo, item.recurso));
         if (itensVisiveis.length === 0) return null;
         return (
           <div key={secao.titulo} className="mb-8">
