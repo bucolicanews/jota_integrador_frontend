@@ -82,6 +82,12 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'Tarefas', caminho: '/tarefas', icone: ClipboardList, modulo: 'tarefas', recurso: 'tarefas' },
     ],
   },
+  {
+    titulo: 'Licenças',
+    itens: [
+      { nome: 'Licenças', caminho: '/licencas', icone: ShieldCheck, modulo: 'licencas', recurso: 'licencas' },
+    ],
+  },
   // Simples Nacional reúne as obrigações específicas desse regime -- DAS/CCMEI saíram da
   // antiga seção "Fiscal" (ajuste fino de menu, 2026-12-01). CCMEI saiu de aqui pra "MEI"
   // (módulo próprio, 2026-12-03) -- é exclusivo de MEI, não de Simples Nacional em geral.

@@ -58,6 +58,7 @@ const MeiParcelamento = lazy(() => import('./pages/MeiParcelamento'));
 const CaixaPostal = lazy(() => import('./pages/CaixaPostal'));
 const Protocolos = lazy(() => import('./pages/Protocolos'));
 const Tarefas = lazy(() => import('./pages/Tarefas'));
+const Licencas = lazy(() => import('./pages/Licencas'));
 const Bancos = lazy(() => import('./pages/Bancos'));
 const Caixa = lazy(() => import('./pages/Caixa'));
 const ContasSaldos = lazy(() => import('./pages/ContasSaldos'));
@@ -512,6 +513,14 @@ export default function App() {
           }
         />
         <Route
+          path="/licencas"
+          element={
+            <RotaProtegida>
+              <Licencas />
+            </RotaProtegida>
+          }
+        />
+        <Route
           path="/bancos"
           element={
             <RotaProtegida>
@@ -617,6 +626,14 @@ export default function App() {
         />
         <Route
           path="/contratos/preencher/:modeloId"
+          element={
+            <RotaProtegida>
+              <ContratoPreencher />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/contratos/:contratoEditId/editar"
           element={
             <RotaProtegida>
               <ContratoPreencher />
