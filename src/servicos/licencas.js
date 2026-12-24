@@ -7,3 +7,5 @@ export const criarLicenca = (empresaId, dados) => api.post(base(empresaId), dado
 export const atualizarLicenca = (empresaId, id, dados) => api.patch(`${base(empresaId)}/${id}`, dados);
 export const excluirLicenca = (empresaId, id) => api.delete(`${base(empresaId)}/${id}`);
 export const listarGeracoesLicenca = (empresaId, id) => api.get(`${base(empresaId)}/${id}/geracoes`);
+export const obterDashboardLicencas = (empresaId) => api.get(`${base(empresaId)}/dashboard`);
+export const listarLicencasComStatus = (empresaId) => api.get(`${base(empresaId)}/com-status`);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Loader2, PlusCircle, ShieldCheck, Edit, Trash2, History } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
@@ -6,6 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,8 +22,15 @@ import {
 } from '@/components/ui/alert-dialog';
 import FormLicenca from '../components/licencas/FormLicenca';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
-import { listarLicencas, excluirLicenca, listarGeracoesLicenca } from '../servicos/licencas';
+import { listarLicencas, excluirLicenca, listarGeracoesLicenca, obterDashboardLicencas } from '../servicos/licencas';
 import { showError, showSuccess } from '../utils/toast';
+
+const STATUS_DASHBOARD = [
+  { chave: 'ativas', rotulo: 'Ativas', variante: 'secondary' as const },
+  { chave: 'atrasadas', rotulo: 'Atrasadas', variante: 'destructive' as const },
+  { chave: 'emAndamento', rotulo: 'Em Andamento', variante: 'warning' as const },
+  { chave: 'concluidas', rotulo: 'Concluídas', variante: 'success' as const },
+];
 
 const ROTULO_FREQUENCIA: Record<string, string> = {
   mensal: 'Mensal',
@@ -35,6 +45,7 @@ const formatarData = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateSt
 
 export default function Licencas() {
   const { empresaId } = useEmpresaAtiva();
+  const [searchParams] = useSearchParams();
   const [licencas, setLicencas] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [dialogAberto, setDialogAberto] = useState(false);
@@ -43,6 +54,13 @@ export default function Licencas() {
   const [licencaParaHistorico, setLicencaParaHistorico] = useState<any | null>(null);
   const [geracoes, setGeracoes] = useState<any[]>([]);
   const [carregandoGeracoes, setCarregandoGeracoes] = useState(false);
+
+  const [dashboard, setDashboard] = useState<any[]>([]);
+  const [anoSelecionado, setAnoSelecionado] = useState<number>(() => new Date().getFullYear());
+  const [statusSelecionado, setStatusSelecionado] = useState(() => {
+    const status = searchParams.get('status');
+    return STATUS_DASHBOARD.some((s) => s.chave === status) ? status! : 'ativas';
+  });
 
   function carregar() {
     if (!empresaId) return;
@@ -53,6 +71,26 @@ export default function Licencas() {
       .finally(() => setCarregando(false));
   }
   useEffect(carregar, [empresaId]);
+
+  useEffect(() => {
+    if (!empresaId) return;
+    obterDashboardLicencas(empresaId)
+      .then((linhas: any[]) => {
+        setDashboard(linhas);
+        const anoAtual = new Date().getFullYear();
+        setAnoSelecionado((atual) => {
+          if (atual && linhas.some((l) => l.ano === atual)) return atual;
+          if (linhas.some((l) => l.ano === anoAtual)) return anoAtual;
+          return linhas[linhas.length - 1]?.ano ?? anoAtual;
+        });
+      })
+      .catch(() => {});
+  }, [empresaId]);
+
+  const linhaAnoAtual = dashboard.find((l) => l.ano === anoSelecionado) ?? { ativas: 0, atrasadas: 0, emAndamento: 0, concluidas: 0 };
+  // Select sempre mostra pelo menos o ano selecionado -- dashboard vazio (empresa sem
+  // licença ainda, ou endpoint novo esperando restart do backend) não pode esconder a aba.
+  const anosDisponiveis = [...new Set([...dashboard.map((l) => l.ano), anoSelecionado])].sort((a, b) => a - b);
 
   async function aoExcluir(id: string) {
     setExcluindo(id);
@@ -98,6 +136,33 @@ export default function Licencas() {
       <p className="mb-4 text-sm text-muted-foreground">
         Tarefa recorrente com vencimento (alvará, licença sanitária, etc.) -- o sistema gera automaticamente a tarefa de cada ciclo e avisa antes do vencimento.
       </p>
+
+      <div className="mb-4 space-y-2">
+        <Select value={String(anoSelecionado)} onValueChange={(v) => setAnoSelecionado(Number(v))}>
+          <SelectTrigger className="w-28">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {anosDisponiveis.map((ano) => (
+              <SelectItem key={ano} value={String(ano)}>
+                {ano}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Tabs value={statusSelecionado} onValueChange={setStatusSelecionado}>
+          <TabsList className="flex h-auto flex-wrap gap-1">
+            {STATUS_DASHBOARD.map((status) => (
+              <TabsTrigger key={status.chave} value={status.chave} className="gap-1.5">
+                {status.rotulo}
+                <Badge variant={status.variante} className="ml-1">
+                  {linhaAnoAtual[status.chave] ?? 0}
+                </Badge>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </div>
 
       <Card>
         <CardContent className="p-0">
@@ -179,7 +244,7 @@ export default function Licencas() {
       </Card>
 
       <Dialog open={dialogAberto} onOpenChange={setDialogAberto}>
-        <DialogContent className="max-w-md md:max-w-lg">
+        <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto md:max-w-lg">
           <DialogHeader>
             <DialogTitle>{licencaParaEditar ? 'Editar licença' : 'Nova licença'}</DialogTitle>
           </DialogHeader>
@@ -195,7 +260,7 @@ export default function Licencas() {
       </Dialog>
 
       <Dialog open={!!licencaParaHistorico} onOpenChange={(aberto) => !aberto && setLicencaParaHistorico(null)}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Histórico de gerações -- {licencaParaHistorico?.nome}</DialogTitle>
           </DialogHeader>

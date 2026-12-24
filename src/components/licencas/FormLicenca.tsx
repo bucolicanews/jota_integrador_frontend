@@ -1,14 +1,87 @@
 import { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
-import { Loader2 } from 'lucide-react';
+import { Loader2, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { listarQuadros } from '../../servicos/tarefas';
+import { criarQuadro, listarModelosQuadroTarefas, listarQuadros } from '../../servicos/tarefas';
 import { criarLicenca, atualizarLicenca } from '../../servicos/licencas';
-import { showSuccess } from '../../utils/toast';
+import { showError, showSuccess } from '../../utils/toast';
+
+/** Criar quadro sem sair do form de licença -- pedido explícito 2026-12-24: usuário não achava onde usar um modelo global na hora de montar a licença, só via existente "Quadros" em Tarefas. */
+function CriarQuadroInline({ empresaId, onCriado }: { empresaId: string; onCriado: (quadro: any) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [modelos, setModelos] = useState<any[]>([]);
+  const [nome, setNome] = useState('');
+  const [modeloId, setModeloId] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    if (!aberto) return;
+    listarModelosQuadroTarefas()
+      .then(setModelos)
+      .catch(() => {});
+  }, [aberto]);
+
+  async function criar() {
+    const nomeModelo = modelos.find((m) => m.id === modeloId)?.nome;
+    const nomeFinal = nome.trim() || nomeModelo;
+    if (!nomeFinal) {
+      showError('Informe um nome pro quadro ou escolha um modelo');
+      return;
+    }
+    setSalvando(true);
+    try {
+      const quadro = await criarQuadro(empresaId, nomeFinal, modeloId || undefined);
+      onCriado(quadro);
+      setAberto(false);
+      setNome('');
+      setModeloId('');
+    } catch (e: any) {
+      showError(e.message ?? 'Não foi possível criar o quadro');
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  if (!aberto) {
+    return (
+      <Button type="button" size="sm" variant="outline" onClick={() => setAberto(true)}>
+        <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Criar quadro a partir de um modelo
+      </Button>
+    );
+  }
+
+  return (
+    <div className="space-y-2 rounded-md border p-2">
+      <Input placeholder="Nome do novo quadro" value={nome} onChange={(e) => setNome(e.target.value)} />
+      <Select value={modeloId || '__nenhum__'} onValueChange={(v) => setModeloId(v === '__nenhum__' ? '' : v)}>
+        <SelectTrigger>
+          <SelectValue placeholder="Usar modelo (opcional)" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__nenhum__">Sem modelo (colunas padrão)</SelectItem>
+          {modelos.map((modelo) => (
+            <SelectItem key={modelo.id} value={modelo.id}>
+              {modelo.nome}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant="ghost" onClick={() => setAberto(false)}>
+          Cancelar
+        </Button>
+        <Button type="button" size="sm" className="flex-1" disabled={salvando || (!nome.trim() && !modeloId)} onClick={criar}>
+          {salvando && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+          Criar quadro
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 const OPCOES_FREQUENCIA = [
   { valor: 'mensal', rotulo: 'Mensal' },
@@ -53,17 +126,19 @@ export default function FormLicenca({ empresaId, licencaInicial, onSaveComplete 
   const [quadros, setQuadros] = useState<any[]>([]);
   const [carregandoQuadros, setCarregandoQuadros] = useState(true);
 
-  useEffect(() => {
+  function carregarQuadros() {
     listarQuadros(empresaId)
       .then(setQuadros)
       .finally(() => setCarregandoQuadros(false));
-  }, [empresaId]);
+  }
+  useEffect(carregarQuadros, [empresaId]);
 
   const {
     register,
     control,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<DadosFormulario>({
     defaultValues: {
@@ -199,6 +274,14 @@ export default function FormLicenca({ empresaId, licencaInicial, onSaveComplete 
                 </SelectContent>
               </Select>
             )}
+          />
+          <CriarQuadroInline
+            empresaId={empresaId}
+            onCriado={(quadro) => {
+              setQuadros((atual) => [...atual, quadro]);
+              setValue('quadroId', quadro.id);
+              setValue('colunaInicialId', quadro.colunas[0]?.id ?? '');
+            }}
           />
         </div>
         <div className="flex-1 space-y-1.5">

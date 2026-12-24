@@ -4,9 +4,15 @@ const base = (empresaId) => `/empresas/${empresaId}/tarefas`;
 
 // Quadros (N por empresa) -------------------------------------------------
 export const listarQuadros = (empresaId) => api.get(`${base(empresaId)}/quadros`);
-export const criarQuadro = (empresaId, nome) => api.post(`${base(empresaId)}/quadros`, { nome });
+export const criarQuadro = (empresaId, nome, modeloId) => api.post(`${base(empresaId)}/quadros`, { nome, modeloId: modeloId || undefined });
 export const atualizarQuadro = (empresaId, quadroId, nome) => api.patch(`${base(empresaId)}/quadros/${quadroId}`, { nome });
 export const excluirQuadro = (empresaId, quadroId) => api.delete(`${base(empresaId)}/quadros/${quadroId}`);
+
+// Modelos de quadro (catálogo global -- leitura liberada, escrita só SUPER_ADMIN) --------
+export const listarModelosQuadroTarefas = () => api.get('/modelos-quadro-tarefas');
+export const criarModeloQuadroTarefas = (nome, colunas) => api.post('/modelos-quadro-tarefas', { nome, colunas });
+export const atualizarModeloQuadroTarefas = (id, nome, colunas) => api.patch(`/modelos-quadro-tarefas/${id}`, { nome, colunas });
+export const excluirModeloQuadroTarefas = (id) => api.delete(`/modelos-quadro-tarefas/${id}`);
 
 // Colunas -------------------------------------------------------------------
 export const criarColuna = (empresaId, quadroId, nome, ehFinal) =>

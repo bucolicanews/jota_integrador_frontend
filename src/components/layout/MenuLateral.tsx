@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
+import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Rss, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { useModulosLicenciados } from '../../hooks/useModulosLicenciados';
@@ -75,17 +75,35 @@ const SECOES_MENU: SecaoMenu[] = [
       { nome: 'Minha Assinatura', caminho: '/minha-assinatura', icone: CreditCard, papeis: ['EMPRESARIO_DONO'] },
     ],
   },
-  // Tarefas saiu de "Geral" pra seção própria (ajuste fino de menu, 2026-12-01).
+  // Tarefas saiu de "Geral" pra seção própria (ajuste fino de menu, 2026-12-01). Pipeline
+  // (2026-12-24) é painel da MESMA tela (/tarefas, aba), aberto via `?view=pipeline`.
+  // Quadros/Colunas também têm página própria (lista/card/filtro, ver
+  // [[feedback_admin_catalogo_lista_pagina_propria]]) além dos dialogs que já existiam
+  // dentro de Tarefas.tsx (pedido explícito do usuário pra não mexer no que funcionava --
+  // as duas formas convivem, com os mesmos endpoints por baixo). Modelos só existe como
+  // página própria (nunca teve dialog em Tarefas.tsx).
   {
     titulo: 'Tarefas',
     itens: [
       { nome: 'Tarefas', caminho: '/tarefas', icone: ClipboardList, modulo: 'tarefas', recurso: 'tarefas' },
+      { nome: 'Quadros', caminho: '/quadros-tarefas', icone: Layers, modulo: 'tarefas', recurso: 'tarefas' },
+      { nome: 'Colunas', caminho: '/colunas-tarefas', icone: Settings, modulo: 'tarefas', recurso: 'tarefas' },
+      { nome: 'Modelos', caminho: '/modelos-quadro-tarefas', icone: ListChecks, modulo: 'tarefas', papeis: ['SUPER_ADMIN'] },
+      { nome: 'Pipeline', caminho: '/tarefas?view=pipeline', icone: Rss, modulo: 'tarefas', recurso: 'tarefas' },
     ],
   },
+  // Ativas/Atrasadas/Em Andamento/Concluídas (2026-12-24) são páginas próprias
+  // (/licencas/ativas etc, componente único LicencasPorStatus.tsx com lista/card) --
+  // status é por LICENÇA (ciclo mais recente dela), não agregado por ano como o dashboard
+  // de /licencas (que continua sendo a tela principal de cadastro).
   {
     titulo: 'Licenças',
     itens: [
       { nome: 'Licenças', caminho: '/licencas', icone: ShieldCheck, modulo: 'licencas', recurso: 'licencas' },
+      { nome: 'Ativas', caminho: '/licencas/ativas', icone: ShieldCheck, modulo: 'licencas', recurso: 'licencas' },
+      { nome: 'Atrasadas', caminho: '/licencas/atrasadas', icone: Clock, modulo: 'licencas', recurso: 'licencas' },
+      { nome: 'Em Andamento', caminho: '/licencas/em-andamento', icone: ListChecks, modulo: 'licencas', recurso: 'licencas' },
+      { nome: 'Concluídas', caminho: '/licencas/concluidas', icone: FileCheck2, modulo: 'licencas', recurso: 'licencas' },
     ],
   },
   // Simples Nacional reúne as obrigações específicas desse regime -- DAS/CCMEI saíram da

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { DndContext, PointerSensor, closestCorners, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -67,6 +68,7 @@ import {
   listarEquipeTarefa,
   listarFeedDaTarefa,
   listarFeedTarefas,
+  listarModelosQuadroTarefas,
   listarQuadros,
   listarTarefas,
   moverTarefa,
@@ -82,6 +84,16 @@ const ROTULO_PRIORIDADE: Record<string, { texto: string; variante: any }> = {
   media: { texto: 'Média', variante: 'warning' },
   alta: { texto: 'Alta', variante: 'destructive' },
 };
+
+// Mesmo dashboard de status de Licenças (Ativas/Atrasadas/Em Andamento/Concluídas),
+// aplicado às tarefas do quadro selecionado -- aqui dá pra filtrar de verdade (ao
+// contrário de Licenças, já temos prazo+coluna.ehFinal de cada tarefa no cliente).
+const STATUS_TAREFAS = [
+  { chave: 'ativas', rotulo: 'Ativas', variante: 'secondary' as const },
+  { chave: 'atrasadas', rotulo: 'Atrasadas', variante: 'destructive' as const },
+  { chave: 'emAndamento', rotulo: 'Em Andamento', variante: 'warning' as const },
+  { chave: 'concluidas', rotulo: 'Concluídas', variante: 'success' as const },
+];
 
 function iniciaisDe(nome?: string): string {
   if (!nome) return '?';
@@ -515,7 +527,10 @@ function FormTarefa({
     formState: { errors, isSubmitting },
   } = useForm<DadosFormTarefa>({
     defaultValues: {
-      titulo: tarefa?.titulo ?? '',
+      // Tarefa nova dentro de um quadro de modelo: título já vem com o nome da etapa/coluna
+      // (ex: coluna "Protocolar projeto no Corpo de Bombeiros") -- usuário só ajusta/completa
+      // (ex: com o nome do cliente) em vez de digitar do zero (pedido 2026-12-24).
+      titulo: tarefa?.titulo ?? (colunaId ? todasColunas.find((c: any) => c.id === colunaId)?.nome ?? '' : ''),
       descricao: tarefa?.descricao ?? '',
       atribuidoA: tarefa?.atribuidoA ?? '',
       prioridade: tarefa?.prioridade ?? 'media',
@@ -1075,16 +1090,33 @@ function ColunasDoQuadro({ empresaId, quadro, onAtualizado }: { empresaId: strin
   );
 }
 
-function GerenciarQuadros({ empresaId, quadros, onAtualizado }: { empresaId: string; quadros: any[]; onAtualizado: () => void }) {
+function GerenciarQuadros({
+  empresaId,
+  quadros,
+  modelos,
+  onAtualizado,
+}: {
+  empresaId: string;
+  quadros: any[];
+  modelos: any[];
+  onAtualizado: () => void;
+}) {
   const [novoNome, setNovoNome] = useState('');
+  const [modeloId, setModeloId] = useState('');
   const [salvando, setSalvando] = useState(false);
 
   async function adicionar() {
-    if (!novoNome.trim()) return;
+    const nomeModelo = modelos.find((m) => m.id === modeloId)?.nome;
+    const nome = novoNome.trim() || nomeModelo;
+    if (!nome) {
+      showError('Informe um nome pro quadro ou escolha um modelo');
+      return;
+    }
     setSalvando(true);
     try {
-      await criarQuadro(empresaId, novoNome.trim());
+      await criarQuadro(empresaId, nome, modeloId || undefined);
       setNovoNome('');
+      setModeloId('');
       onAtualizado();
     } catch (e: any) {
       showError(e.message ?? 'Não foi possível criar o quadro');
@@ -1145,9 +1177,22 @@ function GerenciarQuadros({ empresaId, quadros, onAtualizado }: { empresaId: str
           </div>
         ))}
       </div>
-      <div className="flex gap-2">
+      <div className="space-y-1.5">
         <Input placeholder="Novo quadro" value={novoNome} onChange={(e) => setNovoNome(e.target.value)} />
-        <Button onClick={adicionar} disabled={salvando}>
+        <Select value={modeloId || '__nenhum__'} onValueChange={(v) => setModeloId(v === '__nenhum__' ? '' : v)}>
+          <SelectTrigger>
+            <SelectValue placeholder="Usar modelo (opcional)" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__nenhum__">Sem modelo (colunas padrão)</SelectItem>
+            {modelos.map((modelo) => (
+              <SelectItem key={modelo.id} value={modelo.id}>
+                {modelo.nome}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button className="w-full" onClick={adicionar} disabled={salvando}>
           {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Adicionar
         </Button>
@@ -1244,6 +1289,7 @@ function PipelineTarefas({ empresaId, tarefas, todasColunas, membros }: { empres
 export default function Tarefas() {
   const { usuario } = useSelector((state: any) => state.autenticacao);
   const { empresaId, ehContador, ehPlataforma } = useEmpresaAtiva();
+  const [searchParams] = useSearchParams();
   // Dono/sistema (nuncaRestringe) gerencia quadros/colunas do quadro inteiro -- não é
   // mais lista fixa de nome de papel (papel customizado nunca batia, mesma família de
   // bug corrigida no resto do projeto hoje).
@@ -1253,14 +1299,33 @@ export default function Tarefas() {
   const [quadroSelecionadoId, setQuadroSelecionadoId] = useState<string | null>(null);
   const [tarefas, setTarefas] = useState<any[]>([]);
   const [membros, setMembros] = useState<any[]>([]);
+  const [modelosQuadro, setModelosQuadro] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [visualizacao, setVisualizacao] = useState('kanban');
+  const [statusSelecionado, setStatusSelecionado] = useState(() => {
+    const status = searchParams.get('status');
+    return STATUS_TAREFAS.some((s) => s.chave === status) ? status! : 'ativas';
+  });
 
   const [dialogTarefaAberto, setDialogTarefaAberto] = useState(false);
   const [tarefaEmEdicao, setTarefaEmEdicao] = useState<any | null>(null);
   const [colunaParaNovaTarefa, setColunaParaNovaTarefa] = useState<string | null>(null);
   const [dialogColunasAberto, setDialogColunasAberto] = useState(false);
   const [dialogQuadrosAberto, setDialogQuadrosAberto] = useState(false);
+
+  useEffect(() => {
+    listarModelosQuadroTarefas()
+      .then(setModelosQuadro)
+      .catch(() => {});
+  }, []);
+
+  // Pipeline é a única aba lida via querystring aqui -- Modelos virou página própria
+  // (/modelos-quadro-tarefas); Quadros/Colunas continuam também como dialog aqui (botões
+  // no topo), além da página dedicada em /quadros-tarefas e /colunas-tarefas.
+  useEffect(() => {
+    if (searchParams.get('view') === 'pipeline') setVisualizacao('pipeline');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function carregar() {
     if (!empresaId) return;
@@ -1280,6 +1345,30 @@ export default function Tarefas() {
 
   const quadroAtual = quadros.find((q) => q.id === quadroSelecionadoId) ?? null;
   const tarefasDoQuadro = tarefas.filter((t) => t.quadroId === quadroSelecionadoId);
+
+  // Status por tarefa (mesmo espírito do dashboard de Licenças) -- concluída = está numa
+  // coluna eh_final; atrasada = prazo já passou e não está numa coluna final; em andamento
+  // = o resto. "Ativas" é o filtro padrão (tudo que não está concluído), não um 4º status
+  // mutuamente exclusivo -- só existe aqui como aba de atalho.
+  function statusDaTarefa(tarefa: any): 'concluida' | 'atrasada' | 'emAndamento' {
+    const coluna = quadroAtual?.colunas.find((c: any) => c.id === tarefa.colunaId);
+    if (coluna?.ehFinal) return 'concluida';
+    const hoje = new Date().toISOString().slice(0, 10);
+    if (tarefa.prazo && tarefa.prazo < hoje) return 'atrasada';
+    return 'emAndamento';
+  }
+
+  const contagemStatus = {
+    ativas: tarefasDoQuadro.filter((t) => statusDaTarefa(t) !== 'concluida').length,
+    atrasadas: tarefasDoQuadro.filter((t) => statusDaTarefa(t) === 'atrasada').length,
+    emAndamento: tarefasDoQuadro.filter((t) => statusDaTarefa(t) === 'emAndamento').length,
+    concluidas: tarefasDoQuadro.filter((t) => statusDaTarefa(t) === 'concluida').length,
+  };
+
+  const tarefasFiltradas =
+    statusSelecionado === 'ativas'
+      ? tarefasDoQuadro.filter((t) => statusDaTarefa(t) !== 'concluida')
+      : tarefasDoQuadro.filter((t) => statusDaTarefa(t) === statusSelecionado);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -1328,6 +1417,18 @@ export default function Tarefas() {
           <ClipboardList className="mr-2 h-6 w-6" /> Tarefas
         </h1>
         <div className="flex flex-wrap items-center gap-2">
+          {visualizacao !== 'pipeline' && quadroAtual && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setTarefaEmEdicao(null);
+                setColunaParaNovaTarefa(quadroAtual.colunas[0]?.id ?? null);
+                setDialogTarefaAberto(true);
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" /> Nova tarefa
+            </Button>
+          )}
           {visualizacao !== 'pipeline' && (
             <Select value={quadroSelecionadoId ?? ''} onValueChange={setQuadroSelecionadoId}>
               <SelectTrigger className="w-48">
@@ -1366,6 +1467,21 @@ export default function Tarefas() {
         </div>
       </div>
 
+      {visualizacao !== 'pipeline' && quadroAtual && (
+        <Tabs value={statusSelecionado} onValueChange={setStatusSelecionado} className="mb-4">
+          <TabsList className="flex h-auto flex-wrap gap-1">
+            {STATUS_TAREFAS.map((status) => (
+              <TabsTrigger key={status.chave} value={status.chave} className="gap-1.5">
+                {status.rotulo}
+                <Badge variant={status.variante} className="ml-1">
+                  {contagemStatus[status.chave as keyof typeof contagemStatus]}
+                </Badge>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      )}
+
       {visualizacao === 'pipeline' ? (
         <PipelineTarefas empresaId={empresaId} tarefas={tarefas} todasColunas={quadros.flatMap((q) => q.colunas)} membros={membros} />
       ) : carregando || !quadroAtual ? (
@@ -1379,7 +1495,7 @@ export default function Tarefas() {
               <ColunaKanban
                 key={coluna.id}
                 coluna={coluna}
-                tarefas={tarefasDoQuadro.filter((t) => t.colunaId === coluna.id).sort((a, b) => a.ordem - b.ordem)}
+                tarefas={tarefasFiltradas.filter((t) => t.colunaId === coluna.id).sort((a, b) => a.ordem - b.ordem)}
                 membros={membros}
                 empresaId={empresaId}
                 usuarioAtualId={usuario?.id}
@@ -1413,14 +1529,14 @@ export default function Tarefas() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {tarefasDoQuadro.length === 0 ? (
+              {tarefasFiltradas.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                    Nenhuma tarefa neste quadro.
+                    Nenhuma tarefa nesse status.
                   </TableCell>
                 </TableRow>
               ) : (
-                tarefasDoQuadro.map((tarefa) => {
+                tarefasFiltradas.map((tarefa) => {
                   const coluna = quadroAtual.colunas.find((c: any) => c.id === tarefa.colunaId);
                   const membro = membros.find((m) => m.id === tarefa.atribuidoA);
                   const prioridade = ROTULO_PRIORIDADE[tarefa.prioridade] ?? ROTULO_PRIORIDADE.media;
@@ -1475,7 +1591,7 @@ export default function Tarefas() {
       </Dialog>
 
       <Dialog open={dialogColunasAberto} onOpenChange={setDialogColunasAberto}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-h-[85vh] max-w-sm overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Colunas -- {quadroAtual?.nome}</DialogTitle>
           </DialogHeader>
@@ -1484,11 +1600,11 @@ export default function Tarefas() {
       </Dialog>
 
       <Dialog open={dialogQuadrosAberto} onOpenChange={setDialogQuadrosAberto}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-h-[85vh] max-w-sm overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Gerenciar quadros</DialogTitle>
           </DialogHeader>
-          <GerenciarQuadros empresaId={empresaId} quadros={quadros} onAtualizado={carregar} />
+          <GerenciarQuadros empresaId={empresaId} quadros={quadros} modelos={modelosQuadro} onAtualizado={carregar} />
         </DialogContent>
       </Dialog>
     </LayoutPrincipal>

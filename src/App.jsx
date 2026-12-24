@@ -58,7 +58,11 @@ const MeiParcelamento = lazy(() => import('./pages/MeiParcelamento'));
 const CaixaPostal = lazy(() => import('./pages/CaixaPostal'));
 const Protocolos = lazy(() => import('./pages/Protocolos'));
 const Tarefas = lazy(() => import('./pages/Tarefas'));
+const QuadrosTarefas = lazy(() => import('./pages/QuadrosTarefas'));
+const ColunasTarefas = lazy(() => import('./pages/ColunasTarefas'));
+const ModelosQuadroTarefas = lazy(() => import('./pages/ModelosQuadroTarefas'));
 const Licencas = lazy(() => import('./pages/Licencas'));
+const LicencasPorStatus = lazy(() => import('./pages/LicencasPorStatus'));
 const Bancos = lazy(() => import('./pages/Bancos'));
 const Caixa = lazy(() => import('./pages/Caixa'));
 const ContasSaldos = lazy(() => import('./pages/ContasSaldos'));
@@ -513,10 +517,42 @@ export default function App() {
           }
         />
         <Route
+          path="/quadros-tarefas"
+          element={
+            <RotaProtegida>
+              <QuadrosTarefas />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/colunas-tarefas"
+          element={
+            <RotaProtegida>
+              <ColunasTarefas />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/modelos-quadro-tarefas"
+          element={
+            <RotaProtegida>
+              <ModelosQuadroTarefas />
+            </RotaProtegida>
+          }
+        />
+        <Route
           path="/licencas"
           element={
             <RotaProtegida>
               <Licencas />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/licencas/:status"
+          element={
+            <RotaProtegida>
+              <LicencasPorStatus />
             </RotaProtegida>
           }
         />
