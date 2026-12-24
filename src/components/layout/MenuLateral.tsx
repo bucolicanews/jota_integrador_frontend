@@ -68,10 +68,11 @@ const SECOES_MENU: SecaoMenu[] = [
     titulo: 'Geral',
     itens: [
       { nome: 'Painel', caminho: '/painel', icone: Home },
-      // Nunca gated por módulo -- resolve só pelo vínculo do token (empresa/contador/
-      // plataforma), mesmo princípio de "Carteira de Empresas" logo abaixo, só que sem
-      // exigir permissão granular própria (ver PainelFiscalController, sem @Papeis/@ExigirPermissao).
-      { nome: 'Painel Fiscal', caminho: '/painel-fiscal', icone: ReceiptText },
+      // Backend exige "das" OU "notas_fiscais" (PainelFiscalController.exigirPermissaoFiscal,
+      // PermissoesGuard não cobre OR de 2 chaves) -- aqui só dá pra filtrar por 1 recurso,
+      // "das" cobre o caso real (operador fiscal), pedido explícito 2026-12-24: quem só tem
+      // financeiro (contas a pagar/receber/bancos) nunca deveria ver isso no menu.
+      { nome: 'Painel Fiscal', caminho: '/painel-fiscal', icone: ReceiptText, recurso: 'das' },
       { nome: 'Carteira de Empresas', caminho: '/contabil/empresas', icone: LayoutDashboard, escopos: ESCOPOS_CARTEIRA, recurso: 'carteira_empresas' },
       { nome: 'Minha Empresa', caminho: '/fiscal', icone: Building2, papeis: ['EMPRESARIO_DONO'] },
       { nome: 'Créditos', caminho: '/creditos', icone: Coins, papeis: ['EMPRESARIO_DONO'] },

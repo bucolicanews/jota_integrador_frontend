@@ -43,7 +43,7 @@ const SECOES: SecaoAtalhos[] = [
     itens: [
       { nome: 'Lançamentos', descricao: 'Lançamentos manuais em partida dobrada', caminho: '/lancamentos', icone: DollarSign },
       { nome: 'Conciliação Bancária', descricao: 'Importar extrato e conciliar transações', caminho: '/conciliacao-bancaria', icone: Landmark, modulo: 'conciliacao_bancaria' },
-      { nome: 'Bancos', descricao: 'Contas de caixa/banco e saldo ao vivo', caminho: '/bancos', icone: Banknote, modulo: 'bancos' },
+      { nome: 'Bancos', descricao: 'Contas de caixa/banco e saldo ao vivo', caminho: '/bancos', icone: Banknote, modulo: 'bancos', recurso: 'bancos' },
       { nome: 'Contas a Pagar', descricao: 'Contas parceladas e pagamentos', caminho: '/contas-a-pagar', icone: Receipt, modulo: 'contas_a_pagar', recurso: 'contas_a_pagar' },
       { nome: 'Contas a Receber', descricao: 'Contas parceladas e recebimentos', caminho: '/contas-a-receber', icone: HandCoins, modulo: 'contas_a_receber', recurso: 'contas_a_receber' },
       { nome: 'Plano de Contas', descricao: 'Hierarquia de contas contábeis', caminho: '/plano-contas', icone: BookOpen },
@@ -76,10 +76,13 @@ const SECOES: SecaoAtalhos[] = [
 export default function Painel() {
   const { empresaAtiva, empresaId } = useEmpresaAtiva();
   const { podeVer } = usePermissaoRecurso();
-  // "Financeiro" = contas a pagar E contas a receber, os dois módulo+permissão -- nunca
-  // mostrar o dashboard com dado financeiro real pra quem não tem essa dupla concedida,
-  // mesmo que tenha empresa ativa (bug real 2026-12-24: aparecia pra qualquer um).
-  const podeVerFinanceiro = podeVer('contas_a_pagar', 'contas_a_pagar') && podeVer('contas_a_receber', 'contas_a_receber');
+  // "Financeiro" = contas a pagar OU contas a receber OU bancos, qualquer um dos três
+  // módulo+permissão -- bate com o seed real ("Operador Financeiro" só tem pagar+receber,
+  // sem bancos, e ainda assim deveria ver). Nunca mostrar o dashboard pra quem não tem
+  // NENHUM dos três (ex: operador só fiscal, com das/notas_fiscais), mesmo com empresa
+  // ativa (bug real 2026-12-24: aparecia pra qualquer um).
+  const podeVerFinanceiro =
+    podeVer('contas_a_pagar', 'contas_a_pagar') || podeVer('contas_a_receber', 'contas_a_receber') || podeVer('bancos', 'bancos');
 
   return (
     <LayoutPrincipal>

@@ -4,6 +4,8 @@ import { Loader2 } from 'lucide-react';
 import { Toaster } from './components/ui/sonner';
 import { RotaProtegida } from './componentes/RotaProtegida';
 import { RotaPublica } from './componentes/RotaPublica';
+import { useEmpresaAtiva } from './hooks/useEmpresaAtiva';
+import { usePermissaoRecurso } from './hooks/usePermissaoRecurso';
 import Login from './paginas/login';
 
 const DefinirSenha = lazy(() => import('./paginas/definir-senha'));
@@ -106,10 +108,32 @@ function CarregandoPagina() {
   );
 }
 
+/**
+ * Destino do login não é mais sempre /painel -- decide pelo PERFIL de permissão de quem
+ * logou (pedido explícito 2026-12-24): fiscal (das/notas_fiscais) cai em /painel-fiscal,
+ * licenças (módulo+permissão licencas) cai em /painel-licencas, financeiro (pagar/receber/
+ * bancos) cai em /painel -- dono/sistema (nuncaRestringe, vê tudo) sempre cai em /painel,
+ * igual já era. Espera módulo+permissão resolverem antes de decidir (nunca redireciona
+ * "otimista" pra depois trocar de rota de relance -- ver usePermissaoRecurso.carregando).
+ */
 function RedirecionamentoInicial() {
-  // Todo papel entra pelo mesmo /painel (LayoutPrincipal+MenuLateral) -- cada um vê só o
-  // que o próprio papel/módulo licenciado libera. /contabil (legado) e /fiscal continuam
-  // acessíveis (link da marca no Header), mas deixam de ser o destino forçado do login.
+  const { empresaId, ehContador, ehPlataforma } = useEmpresaAtiva();
+  const { podeVer, restrito, carregando } = usePermissaoRecurso();
+
+  const aindaResolvendoEmpresa = (ehContador || ehPlataforma) && !empresaId;
+  if (carregando || aindaResolvendoEmpresa) {
+    return <CarregandoPagina />;
+  }
+
+  if (restrito) {
+    if (podeVer(undefined, 'das') || podeVer(undefined, 'notas_fiscais')) {
+      return <Navigate to="/painel-fiscal" replace />;
+    }
+    if (podeVer('licencas', 'licencas')) {
+      return <Navigate to="/painel-licencas" replace />;
+    }
+  }
+
   return <Navigate to="/painel" replace />;
 }
 

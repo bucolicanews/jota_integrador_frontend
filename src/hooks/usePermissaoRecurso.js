@@ -16,7 +16,7 @@ const PAPEIS_PLATAFORMA = ['SUPER_ADMIN', 'ADMIN_FINANCEIRO', 'ADMIN_SUPORTE'];
  */
 export function usePermissaoRecurso() {
   const { usuario } = useSelector((state) => state.autenticacao);
-  const { temModulo } = useModulosLicenciados();
+  const { temModulo, carregando: carregandoModulos } = useModulosLicenciados();
   // Espelha papelExigeChecagemGranular() do backend (src/auth/dominio/permissao.ts) --
   // deriva do claim nunca_restringe, nunca lista fixa de nome de papel.
   const restrito = !!usuario && !usuario.nuncaRestringe;
@@ -41,5 +41,14 @@ export function usePermissaoRecurso() {
     return moduloOk && recursoOk;
   }
 
-  return { podeVer, restrito, carregandoPermissoes: restrito && minhasPermissoes === null };
+  return {
+    podeVer,
+    restrito,
+    carregandoPermissoes: restrito && minhasPermissoes === null,
+    // Junta os dois "ainda não sei" (permissão do usuário + módulo da empresa ativa) --
+    // quem decide algo importante com base em podeVer() (ex: redirecionamento inicial)
+    // precisa esperar os dois, senão decide em cima de um `temModulo` otimista (true
+    // enquanto carrega, ver useModulosLicenciados) e troca de rota de relance depois.
+    carregando: (restrito && minhasPermissoes === null) || carregandoModulos,
+  };
 }
