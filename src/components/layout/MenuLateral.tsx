@@ -200,6 +200,10 @@ const SECOES_MENU: SecaoMenu[] = [
   {
     titulo: 'Folha de Pagamento',
     itens: [
+      // Backend exige "folha_pagamento" OU "esocial" (PainelFolhaController.exigirPermissaoFolha,
+      // mesmo motivo de PainelFiscalController) -- aqui só dá pra filtrar por 1 recurso,
+      // "folha_pagamento" cobre o caso real.
+      { nome: 'Painel de Folha', caminho: '/painel-folha', icone: LayoutDashboard, modulo: 'lancamentos', recurso: 'folha_pagamento' },
       { nome: 'Folha de Pagamento', caminho: '/folha-pagamento', icone: Users, modulo: 'lancamentos', recurso: 'folha_pagamento' },
       { nome: 'eSocial', caminho: '/esocial', icone: Upload, modulo: 'lancamentos', recurso: 'esocial' },
     ],

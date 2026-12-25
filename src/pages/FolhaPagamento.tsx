@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Users } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
@@ -11,7 +12,10 @@ import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 
 export default function FolhaPagamento() {
   const { empresaId } = useEmpresaAtiva();
-  const [abaAtiva, setAbaAtiva] = useState('calcular');
+  const location = useLocation();
+  // PainelFolha navega pra cá já apontando a aba certa (ex: card "Funcionários ativos" ->
+  // aba "funcionarios") -- sem isso cairia sempre em "calcular", obrigando 1 clique a mais.
+  const [abaAtiva, setAbaAtiva] = useState((location.state as { abaInicial?: string } | null)?.abaInicial ?? 'calcular');
 
   if (!empresaId) return null;
 

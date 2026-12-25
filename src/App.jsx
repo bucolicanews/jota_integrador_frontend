@@ -35,6 +35,7 @@ const Conciliacao = lazy(() => import('./pages/Conciliacao'));
 const Painel = lazy(() => import('./pages/Painel'));
 const PainelFiscal = lazy(() => import('./pages/PainelFiscal'));
 const PainelLicencas = lazy(() => import('./pages/PainelLicencas'));
+const PainelFolha = lazy(() => import('./pages/PainelFolha'));
 const ContasAPagar = lazy(() => import('./pages/ContasAPagar'));
 const ContasAReceber = lazy(() => import('./pages/ContasAReceber'));
 const NfseEmitidas = lazy(() => import('./pages/NfseEmitidas'));
@@ -307,6 +308,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <PainelLicencas />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/painel-folha"
+          element={
+            <RotaProtegida>
+              <PainelFolha />
             </RotaProtegida>
           }
         />
