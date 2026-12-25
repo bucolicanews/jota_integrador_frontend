@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Loader2, ShieldCheck } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,11 +12,16 @@ import { showError } from '../utils/toast';
 
 const formatarData = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR');
 
-function ResumoEmpresa({ empresa }: { empresa: any }) {
+const ROTA_ATIVAS = '/licencas/ativas';
+const ROTA_ATRASADAS = '/licencas/atrasadas';
+const ROTA_EM_ANDAMENTO = '/licencas/em-andamento';
+const ROTA_CONCLUIDAS = '/licencas/concluidas';
+
+function ResumoEmpresa({ empresa, aoNavegar }: { empresa: any; aoNavegar: (rota: string) => void }) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-        <Card className="border-l-4 border-blue-500">
+        <Card className="cursor-pointer border-l-4 border-blue-500 transition-colors hover:bg-muted/50" onClick={() => aoNavegar(ROTA_ATIVAS)}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Ativas</CardTitle>
           </CardHeader>
@@ -23,7 +29,10 @@ function ResumoEmpresa({ empresa }: { empresa: any }) {
             <div className="text-2xl font-bold text-blue-600">{empresa.ativas}</div>
           </CardContent>
         </Card>
-        <Card className={empresa.atrasadas > 0 ? 'border-l-4 border-red-500' : 'border-l-4 border-green-500'}>
+        <Card
+          className={`cursor-pointer transition-colors hover:bg-muted/50 ${empresa.atrasadas > 0 ? 'border-l-4 border-red-500' : 'border-l-4 border-green-500'}`}
+          onClick={() => aoNavegar(ROTA_ATRASADAS)}
+        >
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Atrasadas</CardTitle>
           </CardHeader>
@@ -31,7 +40,7 @@ function ResumoEmpresa({ empresa }: { empresa: any }) {
             <div className={`text-2xl font-bold ${empresa.atrasadas > 0 ? 'text-red-600' : 'text-green-600'}`}>{empresa.atrasadas}</div>
           </CardContent>
         </Card>
-        <Card className="border-l-4 border-yellow-500">
+        <Card className="cursor-pointer border-l-4 border-yellow-500 transition-colors hover:bg-muted/50" onClick={() => aoNavegar(ROTA_EM_ANDAMENTO)}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Em Andamento</CardTitle>
           </CardHeader>
@@ -39,7 +48,7 @@ function ResumoEmpresa({ empresa }: { empresa: any }) {
             <div className="text-2xl font-bold text-yellow-600">{empresa.emAndamento}</div>
           </CardContent>
         </Card>
-        <Card className="border-l-4 border-green-500">
+        <Card className="cursor-pointer border-l-4 border-green-500 transition-colors hover:bg-muted/50" onClick={() => aoNavegar(ROTA_CONCLUIDAS)}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Concluídas</CardTitle>
           </CardHeader>
@@ -51,7 +60,11 @@ function ResumoEmpresa({ empresa }: { empresa: any }) {
       {empresa.licencasAtrasadas.length > 0 && (
         <div className="space-y-1">
           {empresa.licencasAtrasadas.map((l: any) => (
-            <div key={l.id} className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">
+            <div
+              key={l.id}
+              className="flex cursor-pointer items-center gap-2 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700 hover:bg-red-100"
+              onClick={() => aoNavegar(ROTA_ATRASADAS)}
+            >
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span className="font-medium">{l.nome}</span>
               <span className="text-red-500">-- venceu em {formatarData(l.proximoVencimento)}</span>
@@ -64,9 +77,21 @@ function ResumoEmpresa({ empresa }: { empresa: any }) {
 }
 
 export default function PainelLicencas() {
-  const { empresaId: empresaSelecionada, ehContador, ehPlataforma } = useEmpresaAtiva();
+  const { empresaId: empresaSelecionada, ehContador, ehPlataforma, selecionarEmpresa } = useEmpresaAtiva();
   const [painel, setPainel] = useState<any | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const navegar = useNavigate();
+
+  // /licencas lê a empresa do seletor do Header, igual qualquer tela contábil -- diferente
+  // deste painel, que pra contador/plataforma ignora o seletor e sempre busca a própria
+  // interna (ver comentário no carregar() abaixo). Por isso todo clique daqui, própria OU
+  // carteira, garante o seletor apontando pra empresa certa antes de navegar.
+  function irParaEmpresa(empresa: any, rota: string) {
+    if (ehContador || ehPlataforma) {
+      selecionarEmpresa({ id: empresa.empresaId, razaoSocial: empresa.razaoSocial, cnpj: empresa.cnpj });
+    }
+    navegar(rota);
+  }
 
   useEffect(() => {
     // Contador/plataforma: SEMPRE a própria empresa (interna_contador/interna_plataforma),
@@ -110,7 +135,7 @@ export default function PainelLicencas() {
 
       <div className="mb-8">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">Minhas licenças</h2>
-        <ResumoEmpresa empresa={painel.propria} />
+        <ResumoEmpresa empresa={painel.propria} aoNavegar={(rota) => irParaEmpresa(painel.propria, rota)} />
       </div>
 
       {painel.carteira && (
@@ -141,13 +166,34 @@ export default function PainelLicencas() {
                       {painel.carteira.map((empresa: any) => (
                         <TableRow key={empresa.empresaId}>
                           <TableCell className="text-sm font-medium">{empresa.razaoSocial}</TableCell>
-                          <TableCell className="text-center">{empresa.ativas}</TableCell>
-                          <TableCell className="text-center">
+                          <TableCell
+                            className="cursor-pointer text-center hover:bg-muted/50"
+                            onClick={() => irParaEmpresa(empresa, ROTA_ATIVAS)}
+                          >
+                            {empresa.ativas}
+                          </TableCell>
+                          <TableCell
+                            className="cursor-pointer text-center hover:bg-muted/50"
+                            onClick={() => irParaEmpresa(empresa, ROTA_ATRASADAS)}
+                          >
                             {empresa.atrasadas > 0 ? <Badge variant="destructive">{empresa.atrasadas}</Badge> : <Badge variant="success">0</Badge>}
                           </TableCell>
-                          <TableCell className="text-center">{empresa.emAndamento}</TableCell>
-                          <TableCell className="text-center">{empresa.concluidas}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
+                          <TableCell
+                            className="cursor-pointer text-center hover:bg-muted/50"
+                            onClick={() => irParaEmpresa(empresa, ROTA_EM_ANDAMENTO)}
+                          >
+                            {empresa.emAndamento}
+                          </TableCell>
+                          <TableCell
+                            className="cursor-pointer text-center hover:bg-muted/50"
+                            onClick={() => irParaEmpresa(empresa, ROTA_CONCLUIDAS)}
+                          >
+                            {empresa.concluidas}
+                          </TableCell>
+                          <TableCell
+                            className="cursor-pointer text-xs text-muted-foreground hover:bg-muted/50"
+                            onClick={() => irParaEmpresa(empresa, ROTA_ATRASADAS)}
+                          >
                             {empresa.licencasAtrasadas.length === 0
                               ? '—'
                               : empresa.licencasAtrasadas.map((l: any) => l.nome).join(', ')}

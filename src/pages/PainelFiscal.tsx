@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Loader2, ReceiptText } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,23 +7,36 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { obterPainelFiscal } from '../servicos/painelFiscal';
 import { showError } from '../utils/toast';
+import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 
 const formatarData = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR');
 
+const ROTA_DAS = '/das';
+const ROTA_DEFIS = '/simples-nacional/defis';
+const ROTA_DASN_SIMEI = '/mei/declaracao-anual';
+
 /** `aplicavel=false` = regime nem usa essa declaração -- some do card. `ultimaConsulta=null` = ninguém consultou ainda (nunca dispara consulta nova sozinho, custaria crédito SERPRO). */
-function BadgeDeclaracao({ status, rotulo }: { status: { aplicavel: boolean; ultimaConsulta: { consultadoEm: string } | null }; rotulo: string }) {
+function BadgeDeclaracao({ status, rotulo, aoClicar }: { status: { aplicavel: boolean; ultimaConsulta: { consultadoEm: string } | null }; rotulo: string; aoClicar: () => void }) {
   if (!status.aplicavel) return null;
-  if (!status.ultimaConsulta) {
-    return <Badge variant="secondary">{rotulo}: nunca consultado</Badge>;
-  }
-  return <Badge variant="success">{rotulo}: consultado {formatarData(status.ultimaConsulta.consultadoEm.slice(0, 10))}</Badge>;
+  const variante = status.ultimaConsulta ? 'success' : 'secondary';
+  const texto = status.ultimaConsulta
+    ? `${rotulo}: consultado ${formatarData(status.ultimaConsulta.consultadoEm.slice(0, 10))}`
+    : `${rotulo}: nunca consultado`;
+  return (
+    <Badge variant={variante} className="cursor-pointer hover:opacity-80" onClick={aoClicar}>
+      {texto}
+    </Badge>
+  );
 }
 
-function ResumoEmpresa({ empresa }: { empresa: any }) {
+function ResumoEmpresa({ empresa, aoNavegar }: { empresa: any; aoNavegar: (rota: string) => void }) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className={empresa.dasVencidos > 0 ? 'border-l-4 border-red-500' : 'border-l-4 border-green-500'}>
+        <Card
+          className={`cursor-pointer transition-colors hover:bg-muted/50 ${empresa.dasVencidos > 0 ? 'border-l-4 border-red-500' : 'border-l-4 border-green-500'}`}
+          onClick={() => aoNavegar(ROTA_DAS)}
+        >
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">DAS vencidos</CardTitle>
           </CardHeader>
@@ -30,7 +44,7 @@ function ResumoEmpresa({ empresa }: { empresa: any }) {
             <div className={`text-2xl font-bold ${empresa.dasVencidos > 0 ? 'text-red-600' : 'text-green-600'}`}>{empresa.dasVencidos}</div>
           </CardContent>
         </Card>
-        <Card className="border-l-4 border-yellow-500">
+        <Card className="cursor-pointer border-l-4 border-yellow-500 transition-colors hover:bg-muted/50" onClick={() => aoNavegar(ROTA_DAS)}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">DAS pendentes</CardTitle>
           </CardHeader>
@@ -38,7 +52,7 @@ function ResumoEmpresa({ empresa }: { empresa: any }) {
             <div className="text-2xl font-bold text-yellow-600">{empresa.dasPendentes}</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="cursor-pointer transition-colors hover:bg-muted/50" onClick={() => aoNavegar(ROTA_DAS)}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Próximo vencimento</CardTitle>
           </CardHeader>
@@ -48,8 +62,8 @@ function ResumoEmpresa({ empresa }: { empresa: any }) {
         </Card>
       </div>
       <div className="flex flex-wrap gap-2">
-        <BadgeDeclaracao status={empresa.declaracaoDefis} rotulo="DEFIS" />
-        <BadgeDeclaracao status={empresa.declaracaoDasnSimei} rotulo="DASN-SIMEI" />
+        <BadgeDeclaracao status={empresa.declaracaoDefis} rotulo="DEFIS" aoClicar={() => aoNavegar(ROTA_DEFIS)} />
+        <BadgeDeclaracao status={empresa.declaracaoDasnSimei} rotulo="DASN-SIMEI" aoClicar={() => aoNavegar(ROTA_DASN_SIMEI)} />
       </div>
     </div>
   );
@@ -58,6 +72,20 @@ function ResumoEmpresa({ empresa }: { empresa: any }) {
 export default function PainelFiscal() {
   const [painel, setPainel] = useState<any | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const navegar = useNavigate();
+  const { selecionarEmpresa } = useEmpresaAtiva();
+
+  // Própria já é a empresa ativa -- só navega. Carteira (visão contador) precisa trocar a
+  // empresa ativa pro mesmo seletor do Header antes, senão a tela de destino carrega dado
+  // errado (da empresa ativa anterior).
+  function irParaPropria(rota: string) {
+    navegar(rota);
+  }
+
+  function irParaEmpresaDaCarteira(empresa: any, rota: string) {
+    selecionarEmpresa({ id: empresa.empresaId, razaoSocial: empresa.razaoSocial, cnpj: empresa.cnpj });
+    navegar(rota);
+  }
 
   useEffect(() => {
     obterPainelFiscal()
@@ -89,7 +117,7 @@ export default function PainelFiscal() {
 
       <div className="mb-8">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">Minha operação</h2>
-        <ResumoEmpresa empresa={painel.propria} />
+        <ResumoEmpresa empresa={painel.propria} aoNavegar={irParaPropria} />
       </div>
 
       {painel.carteira && (
@@ -119,7 +147,10 @@ export default function PainelFiscal() {
                       {painel.carteira.map((empresa: any) => (
                         <TableRow key={empresa.empresaId}>
                           <TableCell className="text-sm font-medium">{empresa.razaoSocial}</TableCell>
-                          <TableCell className="text-center">
+                          <TableCell
+                            className="cursor-pointer text-center hover:bg-muted/50"
+                            onClick={() => irParaEmpresaDaCarteira(empresa, ROTA_DAS)}
+                          >
                             {empresa.dasVencidos > 0 ? (
                               <Badge variant="destructive">
                                 <AlertTriangle className="mr-1 h-3 w-3" /> {empresa.dasVencidos}
@@ -130,14 +161,30 @@ export default function PainelFiscal() {
                               </Badge>
                             )}
                           </TableCell>
-                          <TableCell className="text-center">{empresa.dasPendentes}</TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
+                          <TableCell
+                            className="cursor-pointer text-center hover:bg-muted/50"
+                            onClick={() => irParaEmpresaDaCarteira(empresa, ROTA_DAS)}
+                          >
+                            {empresa.dasPendentes}
+                          </TableCell>
+                          <TableCell
+                            className="cursor-pointer text-sm text-muted-foreground hover:bg-muted/50"
+                            onClick={() => irParaEmpresaDaCarteira(empresa, ROTA_DAS)}
+                          >
                             {empresa.proximoVencimentoDas ? formatarData(empresa.proximoVencimentoDas) : '—'}
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
-                              <BadgeDeclaracao status={empresa.declaracaoDefis} rotulo="DEFIS" />
-                              <BadgeDeclaracao status={empresa.declaracaoDasnSimei} rotulo="DASN-SIMEI" />
+                              <BadgeDeclaracao
+                                status={empresa.declaracaoDefis}
+                                rotulo="DEFIS"
+                                aoClicar={() => irParaEmpresaDaCarteira(empresa, ROTA_DEFIS)}
+                              />
+                              <BadgeDeclaracao
+                                status={empresa.declaracaoDasnSimei}
+                                rotulo="DASN-SIMEI"
+                                aoClicar={() => irParaEmpresaDaCarteira(empresa, ROTA_DASN_SIMEI)}
+                              />
                             </div>
                           </TableCell>
                         </TableRow>
