@@ -112,10 +112,11 @@ function CarregandoPagina() {
 /**
  * Destino do login não é mais sempre /painel -- decide pelo PERFIL de permissão de quem
  * logou (pedido explícito 2026-12-24): fiscal (das/notas_fiscais) cai em /painel-fiscal,
- * licenças (módulo+permissão licencas) cai em /painel-licencas, financeiro (pagar/receber/
- * bancos) cai em /painel -- dono/sistema (nuncaRestringe, vê tudo) sempre cai em /painel,
- * igual já era. Espera módulo+permissão resolverem antes de decidir (nunca redireciona
- * "otimista" pra depois trocar de rota de relance -- ver usePermissaoRecurso.carregando).
+ * licenças (módulo+permissão licencas) cai em /painel-licencas, folha (folha_pagamento/
+ * esocial, pedido 2026-12-25) cai em /painel-folha, financeiro (pagar/receber/bancos) cai
+ * em /painel -- dono/sistema (nuncaRestringe, vê tudo) sempre cai em /painel, igual já era.
+ * Espera módulo+permissão resolverem antes de decidir (nunca redireciona "otimista" pra
+ * depois trocar de rota de relance -- ver usePermissaoRecurso.carregando).
  */
 function RedirecionamentoInicial() {
   const { empresaId, ehContador, ehPlataforma } = useEmpresaAtiva();
@@ -132,6 +133,9 @@ function RedirecionamentoInicial() {
     }
     if (podeVer('licencas', 'licencas')) {
       return <Navigate to="/painel-licencas" replace />;
+    }
+    if (podeVer(undefined, 'folha_pagamento') || podeVer(undefined, 'esocial')) {
+      return <Navigate to="/painel-folha" replace />;
     }
   }
 
