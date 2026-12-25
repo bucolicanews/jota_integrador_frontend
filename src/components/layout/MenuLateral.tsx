@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, PiggyBank, Receipt, ReceiptText, Rss, Scale, Search, Settings, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
+import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, Copy, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileText, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, ListTree, PiggyBank, Receipt, ReceiptText, Rss, Scale, Search, Settings, Settings2, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { usePermissaoRecurso } from '../../hooks/usePermissaoRecurso';
@@ -290,10 +290,21 @@ const SECOES_MENU: SecaoMenu[] = [
     ],
   },
   {
-    titulo: 'Contratos & Societário',
+    titulo: 'Contratos',
     itens: [
       { nome: 'Contratos', caminho: '/contratos', icone: FileSignature, modulo: 'contratos', recurso: 'contratos' },
+      { nome: 'Configuração', caminho: '/contratos/configuracao', icone: Settings2, modulo: 'contratos', recurso: 'contratos' },
+      { nome: 'Modelos', caminho: '/contratos/modelos', icone: ListTree, modulo: 'contratos', recurso: 'contratos' },
+      { nome: 'Blocos', caminho: '/contratos/blocos', icone: Layers, modulo: 'contratos', recurso: 'contratos' },
+      { nome: 'Copiar tags', caminho: '/contratos?copiar-tags', icone: Copy, modulo: 'contratos', recurso: 'contratos' },
+    ],
+  },
+  {
+    titulo: 'Documentos Societários',
+    itens: [
       { nome: 'Documentos Societários', caminho: '/documentos-societarios', icone: Building2, modulo: 'documentos_societarios', recurso: 'documentos_societarios' },
+      { nome: 'Modelos', caminho: '/documentos-societarios/modelos', icone: FileText, modulo: 'documentos_societarios', recurso: 'documentos_societarios' },
+      { nome: 'Blocos', caminho: '/documentos-societarios/blocos', icone: Layers, modulo: 'documentos_societarios', recurso: 'documentos_societarios' },
     ],
   },
   {

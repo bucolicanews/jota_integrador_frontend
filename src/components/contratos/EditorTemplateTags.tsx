@@ -5,6 +5,7 @@ import { Code, Edit, Tag as TagIcon, Layers } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,6 +51,9 @@ export default function EditorTemplateTags({
   const [verFonteHtml, setVerFonteHtml] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const quillRef = useRef<ReactQuill>(null);
+  // Ordem de clique nos checkboxes, não ordem da lista -- 1º marcado vira índice 0 e assim
+  // por diante, pra inserir os blocos na sequência que o usuário escolheu.
+  const [blocosSelecionados, setBlocosSelecionados] = useState<string[]>([]);
 
   const modules = useMemo(
     () => ({
@@ -104,9 +108,22 @@ export default function EditorTemplateTags({
     else inserirNoTextarea(marcador);
   }
 
-  function inserirBloco(bloco: BlocoDisponivel) {
-    if (usaQuill) inserirNoQuill(bloco.conteudo);
-    else inserirNoTextarea(bloco.conteudo);
+  function alternarSelecaoBloco(blocoId: string) {
+    setBlocosSelecionados((atual) =>
+      atual.includes(blocoId) ? atual.filter((id) => id !== blocoId) : [...atual, blocoId],
+    );
+  }
+
+  function inserirBlocosSelecionados() {
+    if (blocosSelecionados.length === 0) return;
+    // Espaço de uma linha em branco entre cada bloco, na ordem em que foram marcados.
+    const separador = usaQuill ? '<p><br></p>' : '\n\n';
+    const conteudoCombinado = blocosSelecionados
+      .map((id) => blocos.find((b) => b.id === id)?.conteudo ?? '')
+      .join(separador);
+    if (usaQuill) inserirNoQuill(conteudoCombinado);
+    else inserirNoTextarea(conteudoCombinado);
+    setBlocosSelecionados([]);
   }
 
   return (
@@ -137,16 +154,49 @@ export default function EditorTemplateTags({
               <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 px-2.5" disabled={blocos.length === 0}>
                 <Layers className="h-3.5 w-3.5" />
                 Inserir bloco
+                {blocosSelecionados.length > 0 && (
+                  <span className="ml-0.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
+                    {blocosSelecionados.length}
+                  </span>
+                )}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-64 overflow-y-auto">
-              <DropdownMenuLabel className="text-xs text-muted-foreground">Clique num bloco pra inserir no cursor</DropdownMenuLabel>
+            <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto" onCloseAutoFocus={(e) => e.preventDefault()}>
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                Marque os blocos na ordem que devem entrar no texto
+              </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {blocos.map((bloco) => (
-                <DropdownMenuItem key={bloco.id} onSelect={() => inserirBloco(bloco)} className="text-xs">
-                  {bloco.titulo}
-                </DropdownMenuItem>
-              ))}
+              {blocos.map((bloco) => {
+                const ordem = blocosSelecionados.indexOf(bloco.id);
+                return (
+                  <DropdownMenuItem
+                    key={bloco.id}
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      alternarSelecaoBloco(bloco.id);
+                    }}
+                    className="flex items-center gap-2 text-xs"
+                  >
+                    <Checkbox checked={ordem !== -1} className="pointer-events-none" />
+                    <span className="flex-1">{bloco.titulo}</span>
+                    {ordem !== -1 && (
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
+                        {ordem + 1}
+                      </span>
+                    )}
+                  </DropdownMenuItem>
+                );
+              })}
+              <DropdownMenuSeparator />
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 w-full text-xs"
+                disabled={blocosSelecionados.length === 0}
+                onClick={inserirBlocosSelecionados}
+              >
+                Inserir {blocosSelecionados.length > 0 ? `${blocosSelecionados.length} bloco(s)` : 'blocos'} no cursor
+              </Button>
             </DropdownMenuContent>
           </DropdownMenu>
 
