@@ -226,6 +226,11 @@ export default function ContratoPreencher() {
               </select>
             </div>
 
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <Label>Este contrato tem valor financeiro?</Label>
+              <Switch checked={comValor} onCheckedChange={setComValor} />
+            </div>
+
             {tagsManuais.length > 0 && (
               <div className="space-y-2 rounded-md border p-3">
                 <Label className="text-xs text-muted-foreground">Tags customizadas deste modelo</Label>
@@ -237,11 +242,6 @@ export default function ContratoPreencher() {
                 ))}
               </div>
             )}
-
-            <div className="flex items-center justify-between rounded-md border p-3">
-              <Label>Este contrato tem valor financeiro?</Label>
-              <Switch checked={comValor} onCheckedChange={setComValor} />
-            </div>
 
             {comValor && (
               <div className="space-y-3 rounded-md border p-3">
