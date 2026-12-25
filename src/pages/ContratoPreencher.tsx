@@ -231,18 +231,6 @@ export default function ContratoPreencher() {
               <Switch checked={comValor} onCheckedChange={setComValor} />
             </div>
 
-            {tagsManuais.length > 0 && (
-              <div className="space-y-2 rounded-md border p-3">
-                <Label className="text-xs text-muted-foreground">Tags customizadas deste modelo</Label>
-                {tagsManuais.map((tag) => (
-                  <div key={tag} className="space-y-1">
-                    <Label className="font-mono text-xs">{`{{${tag}}}`}</Label>
-                    <Input value={valoresManuais[tag] ?? ''} onChange={(e) => setValoresManuais((v) => ({ ...v, [tag]: e.target.value }))} />
-                  </div>
-                ))}
-              </div>
-            )}
-
             {comValor && (
               <div className="space-y-3 rounded-md border p-3">
                 {emEdicao && (
@@ -298,6 +286,18 @@ export default function ContratoPreencher() {
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {tagsManuais.length > 0 && (
+              <div className="space-y-2 rounded-md border p-3">
+                <Label className="text-xs text-muted-foreground">Tags customizadas deste modelo</Label>
+                {tagsManuais.map((tag) => (
+                  <div key={tag} className="space-y-1">
+                    <Label className="font-mono text-xs">{`{{${tag}}}`}</Label>
+                    <Input value={valoresManuais[tag] ?? ''} onChange={(e) => setValoresManuais((v) => ({ ...v, [tag]: e.target.value }))} />
+                  </div>
+                ))}
               </div>
             )}
 
