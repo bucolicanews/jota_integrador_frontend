@@ -81,6 +81,8 @@ const ContratoDetalhe = lazy(() => import('./pages/ContratoDetalhe'));
 const ContratoModelos = lazy(() => import('./pages/ContratoModelos'));
 const ContratoConfiguracao = lazy(() => import('./pages/ContratoConfiguracao'));
 const ConfiguracaoLancamentos = lazy(() => import('./pages/ConfiguracaoLancamentos'));
+const ConfiguracoesAgenteComprovantes = lazy(() => import('./paginas/configuracoes-agente-comprovantes'));
+const ComprovantesPendentes = lazy(() => import('./paginas/comprovantes-pendentes'));
 const ContratoBlocos = lazy(() => import('./pages/ContratoBlocos'));
 const AssinarContrato = lazy(() => import('./pages/AssinarContrato'));
 const DocumentosSocietarios = lazy(() => import('./pages/DocumentosSocietarios'));
@@ -344,6 +346,22 @@ export default function App() {
           element={
             <RotaProtegida>
               <ConfiguracaoLancamentos />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/agente-comprovantes"
+          element={
+            <RotaProtegida>
+              <ConfiguracoesAgenteComprovantes />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/comprovantes-pendentes"
+          element={
+            <RotaProtegida>
+              <ComprovantesPendentes />
             </RotaProtegida>
           }
         />

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Banknote, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, Copy, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileText, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, ListTree, PiggyBank, Receipt, ReceiptText, Rss, Scale, Search, Settings, Settings2, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
+import { BarChart3, Banknote, Bot, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, Copy, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileText, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, ListTree, PiggyBank, Receipt, ReceiptText, Rss, Scale, Search, Settings, Settings2, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { usePermissaoRecurso } from '../../hooks/usePermissaoRecurso';
@@ -217,6 +217,8 @@ const SECOES_MENU: SecaoMenu[] = [
     itens: [
       { nome: 'Lançamentos', caminho: '/lancamentos', icone: DollarSign, modulo: 'lancamentos', recurso: 'lancamentos' },
       { nome: 'Configuração de Lançamentos', caminho: '/configuracao-lancamentos', icone: Settings, modulo: 'lancamentos', recurso: 'lancamentos' },
+      { nome: 'Agente de Comprovantes', caminho: '/agente-comprovantes', icone: Bot, modulo: 'agente_comprovantes', recurso: 'agente_comprovantes' },
+      { nome: 'Comprovantes', caminho: '/comprovantes-pendentes', icone: Inbox, modulo: 'agente_comprovantes', recurso: 'agente_comprovantes' },
       { nome: 'Balancete', caminho: '/relatorios/balancete', icone: FileTextIcon, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'DRE', caminho: '/relatorios/dre', icone: BarChart3, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'Balanço Patrimonial', caminho: '/relatorios/balanco', icone: Scale, modulo: 'relatorios', recurso: 'relatorios' },

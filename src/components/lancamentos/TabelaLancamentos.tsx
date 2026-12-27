@@ -17,6 +17,7 @@ const ROTULO_ORIGEM: Record<string, string> = {
   das: 'DAS',
   notas_fiscais: 'Nota fiscal',
   estorno: 'Estorno',
+  comprovante_telegram: 'Comprovante (Agente)',
 };
 
 const formatarMoeda = (valor: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor ?? 0);
