@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import PasswordToggleButton from '../../componentes/ui/PasswordToggleButton';
-import { listarPlanoContas } from '../../servicos/planoContas';
-import { obterConfiguracaoAgente, salvarConfiguracaoAgente } from '../../servicos/agenteComprovantes';
+import {
+  atualizarProvedorLlm,
+  criarProvedorLlm,
+  listarProvedoresLlm,
+  removerProvedorLlm,
+  reordenarProvedoresLlm,
+} from '../../servicos/agenteComprovantes';
 
 const PROVEDORES = [
   { valor: 'anthropic', rotulo: 'Anthropic (Claude)' },
@@ -11,125 +17,240 @@ const PROVEDORES = [
   { valor: 'gemini', rotulo: 'Google (Gemini)' },
 ];
 
-export default function SecaoConfiguracaoLlm({ empresaId }) {
-  const [carregando, setCarregando] = useState(true);
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState(null);
-  const [mensagemSalvo, setMensagemSalvo] = useState(null);
-  const [chaveVisivel, setChaveVisivel] = useState(false);
-  const [contasCaixaBanco, setContasCaixaBanco] = useState([]);
+const ROTULO_PROVEDOR = Object.fromEntries(PROVEDORES.map((p) => [p.valor, p.rotulo]));
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { isDirty, dirtyFields },
-  } = useForm({ defaultValues: { provedorLlm: 'anthropic', chaveApi: '', contaCaixaBancoPadraoId: '', ativo: false } });
+export default function SecaoConfiguracaoLlm({ empresaId }) {
+  const [provedores, setProvedores] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState(null);
+  const [adicionando, setAdicionando] = useState(false);
+
+  async function carregar() {
+    setCarregando(true);
+    try {
+      setProvedores(await listarProvedoresLlm(empresaId));
+      setErro(null);
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
+    } finally {
+      setCarregando(false);
+    }
+  }
 
   useEffect(() => {
-    setCarregando(true);
-    Promise.all([
-      obterConfiguracaoAgente(empresaId),
-      listarPlanoContas(empresaId).then((contas) => contas.filter((c) => !c.sintetica && c.contaCaixaBanco && c.ativa !== false)),
-    ])
-      .then(([configuracao, contas]) => {
-        setContasCaixaBanco(contas);
-        reset({
-          provedorLlm: configuracao?.provedorLlm ?? 'anthropic',
-          // Chave vem decifrada do backend só pra reedição -- nunca logar/exibir fora do campo mascarado (mesmo tratamento de SecaoCredenciaisExternas).
-          chaveApi: configuracao?.chaveApi ?? '',
-          contaCaixaBancoPadraoId: configuracao?.contaCaixaBancoPadraoId ?? '',
-          ativo: configuracao?.ativo ?? false,
-        });
-      })
-      .catch((erroRequisicao) => setErro(erroRequisicao.message))
-      .finally(() => setCarregando(false));
+    carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [empresaId]);
 
-  async function aoSalvar(dados) {
-    setSalvando(true);
-    setErro(null);
-    setMensagemSalvo(null);
+  async function moverProvedor(indice, direcao) {
+    const alvo = indice + direcao;
+    if (alvo < 0 || alvo >= provedores.length) return;
+    const atual = provedores[indice];
+    const vizinho = provedores[alvo];
     try {
-      await salvarConfiguracaoAgente(empresaId, {
-        provedorLlm: dados.provedorLlm,
-        // Só manda a chave se o campo foi de fato tocado -- intocado nunca sobrescreve a já salva.
-        ...(dirtyFields.chaveApi && dados.chaveApi ? { chaveApi: dados.chaveApi } : {}),
-        contaCaixaBancoPadraoId: dados.contaCaixaBancoPadraoId || null,
-        ativo: dados.ativo,
-      });
-      reset(dados);
-      setMensagemSalvo('Configuração salva.');
+      await reordenarProvedoresLlm(empresaId, [
+        { id: atual.id, ordem: vizinho.ordem },
+        { id: vizinho.id, ordem: atual.ordem },
+      ]);
+      await carregar();
     } catch (erroRequisicao) {
-      setErro(erroRequisicao.message ?? 'Não foi possível salvar a configuração');
-    } finally {
-      setSalvando(false);
+      setErro(erroRequisicao.message);
+    }
+  }
+
+  async function aoCriar(dados) {
+    try {
+      await criarProvedorLlm(empresaId, dados);
+      setAdicionando(false);
+      await carregar();
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message ?? 'Não foi possível criar o provedor');
+    }
+  }
+
+  async function aoAtualizar(id, dados) {
+    try {
+      await atualizarProvedorLlm(empresaId, id, dados);
+      await carregar();
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message ?? 'Não foi possível salvar o provedor');
+    }
+  }
+
+  async function aoRemover(id) {
+    try {
+      await removerProvedorLlm(empresaId, id);
+      await carregar();
+    } catch (erroRequisicao) {
+      setErro(erroRequisicao.message);
     }
   }
 
   if (carregando) return <p className="text-sm text-gray-500">Carregando...</p>;
 
   return (
-    <form onSubmit={handleSubmit(aoSalvar)} className="space-y-3">
+    <div className="space-y-3">
       <p className="text-xs text-gray-500">
-        Provedor de LLM usado pra ler os comprovantes mandados pro bot do Telegram. A chave fica cifrada no banco, só decifrada aqui pra você
-        reeditar.
+        Provedores de LLM usados pra ler os comprovantes, em ordem de tentativa -- o primeiro da fila é tentado primeiro; se vier com confiança
+        baixa ou falhar, o próximo é tentado. Coloque o mais barato/fraco primeiro e o mais caro/forte por último.
       </p>
 
-      <div>
-        <label className="mb-1 block text-sm font-medium text-gray-700">Provedor</label>
-        <select {...register('provedorLlm')} className="w-full max-w-xs rounded-md border border-gray-300 px-3 py-2 text-sm">
-          {PROVEDORES.map((p) => (
-            <option key={p.valor} value={p.valor}>
-              {p.rotulo}
-            </option>
-          ))}
-        </select>
-      </div>
+      {erro && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
 
-      <div>
-        <label className="mb-1 block text-sm font-medium text-gray-700">Chave de API</label>
-        <div className="relative max-w-md">
-          <input
-            type={chaveVisivel ? 'text' : 'password'}
-            autoComplete="off"
-            {...register('chaveApi')}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 pr-10 text-sm"
-          />
-          <PasswordToggleButton visible={chaveVisivel} onToggle={() => setChaveVisivel((v) => !v)} />
+      {provedores.length === 0 && !adicionando && <p className="text-sm text-gray-400">Nenhum provedor configurado ainda.</p>}
+
+      {provedores.map((provedor, indice) => (
+        <LinhaProvedorLlm
+          key={provedor.id}
+          provedor={provedor}
+          posicao={indice + 1}
+          podeSubir={indice > 0}
+          podeDescer={indice < provedores.length - 1}
+          aoMoverCima={() => moverProvedor(indice, -1)}
+          aoMoverBaixo={() => moverProvedor(indice, 1)}
+          aoSalvar={(dados) => aoAtualizar(provedor.id, dados)}
+          aoRemover={() => aoRemover(provedor.id)}
+        />
+      ))}
+
+      {adicionando ? (
+        <LinhaProvedorLlm novo aoSalvar={aoCriar} aoCancelar={() => setAdicionando(false)} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAdicionando(true)}
+          className="rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+        >
+          + Adicionar provedor
+        </button>
+      )}
+    </div>
+  );
+}
+
+function LinhaProvedorLlm({ provedor, posicao, podeSubir, podeDescer, aoMoverCima, aoMoverBaixo, aoSalvar, aoRemover, novo, aoCancelar }) {
+  const [editando, setEditando] = useState(Boolean(novo));
+  const [chaveVisivel, setChaveVisivel] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { dirtyFields },
+  } = useForm({
+    defaultValues: {
+      provedorLlm: provedor?.provedorLlm ?? 'anthropic',
+      modelo: provedor?.modelo ?? '',
+      chaveApi: provedor?.chaveApi ?? '',
+      ativo: provedor?.ativo ?? true,
+    },
+  });
+
+  function cancelar() {
+    if (novo) {
+      aoCancelar();
+      return;
+    }
+    setEditando(false);
+    reset();
+  }
+
+  async function submeter(dados) {
+    setSalvando(true);
+    try {
+      if (novo) {
+        await aoSalvar({ provedorLlm: dados.provedorLlm, modelo: dados.modelo || null, chaveApi: dados.chaveApi });
+      } else {
+        await aoSalvar({
+          provedorLlm: dados.provedorLlm,
+          modelo: dados.modelo || null,
+          ...(dirtyFields.chaveApi && dados.chaveApi ? { chaveApi: dados.chaveApi } : {}),
+          ativo: dados.ativo,
+        });
+        setEditando(false);
+      }
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  if (!editando && provedor) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 p-3">
+        <div className="flex items-center gap-3">
+          <div className="flex flex-col">
+            <button type="button" onClick={aoMoverCima} disabled={!podeSubir} className="text-gray-400 hover:text-gray-700 disabled:opacity-25">
+              <ArrowUp className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={aoMoverBaixo} disabled={!podeDescer} className="text-gray-400 hover:text-gray-700 disabled:opacity-25">
+              <ArrowDown className="h-4 w-4" />
+            </button>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-gray-900">
+              #{posicao} -- {ROTULO_PROVEDOR[provedor.provedorLlm]}
+              {provedor.modelo && <span className="text-gray-500"> ({provedor.modelo})</span>}
+            </p>
+            <p className="text-xs text-gray-500">{provedor.ativo ? 'Ativo na cadeia' : 'Desativado -- pulado na extração'}</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setEditando(true)} className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+            Editar
+          </button>
+          <button type="button" onClick={aoRemover} className="rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50">
+            Remover
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit(submeter)} className="space-y-2 rounded-md border border-blue-200 bg-blue-50/30 p-3">
+      <div className="flex flex-wrap gap-2">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-gray-700">Provedor</label>
+          <select {...register('provedorLlm')} className="rounded-md border border-gray-300 px-3 py-2 text-sm">
+            {PROVEDORES.map((p) => (
+              <option key={p.valor} value={p.valor}>
+                {p.rotulo}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-gray-700">Modelo (opcional)</label>
+          <input {...register('modelo')} placeholder="default do provedor" className="rounded-md border border-gray-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-gray-700">Chave de API</label>
+          <div className="relative">
+            <input
+              type={chaveVisivel ? 'text' : 'password'}
+              autoComplete="off"
+              {...register('chaveApi')}
+              className="rounded-md border border-gray-300 px-3 py-2 pr-10 text-sm"
+            />
+            <PasswordToggleButton visible={chaveVisivel} onToggle={() => setChaveVisivel((v) => !v)} />
+          </div>
         </div>
       </div>
 
-      <div>
-        <label className="mb-1 block text-sm font-medium text-gray-700">Conta caixa/banco padrão</label>
-        <select {...register('contaCaixaBancoPadraoId')} className="w-full max-w-xs rounded-md border border-gray-300 px-3 py-2 text-sm">
-          <option value="">Selecione...</option>
-          {contasCaixaBanco.map((conta) => (
-            <option key={conta.id} value={conta.id}>
-              {conta.codigo} -- {conta.nome}
-            </option>
-          ))}
-        </select>
-        <p className="mt-1 text-xs text-gray-500">Conta de onde sai o dinheiro quando um comprovante for confirmado.</p>
-      </div>
+      {!novo && (
+        <label className="flex items-center gap-2 text-xs text-gray-700">
+          <input type="checkbox" {...register('ativo')} className="h-4 w-4 rounded border-gray-300" />
+          Ativo na cadeia
+        </label>
+      )}
 
-      <label className="flex items-center gap-2 text-sm text-gray-700">
-        <input type="checkbox" {...register('ativo')} className="h-4 w-4 rounded border-gray-300" />
-        Agente ativo
-      </label>
-
-      {erro && <p className="text-sm text-red-600">{erro}</p>}
-
-      <div className="flex flex-wrap items-center gap-3 pt-1">
-        <button
-          type="submit"
-          disabled={salvando || !isDirty}
-          className="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 sm:w-auto"
-        >
-          {salvando ? 'Salvando...' : 'Salvar configuração'}
+      <div className="flex gap-2 pt-1">
+        <button type="submit" disabled={salvando} className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+          {salvando ? 'Salvando...' : 'Salvar'}
         </button>
-        {mensagemSalvo && <span className="text-sm text-green-700">{mensagemSalvo}</span>}
+        <button type="button" onClick={cancelar} className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+          Cancelar
+        </button>
       </div>
     </form>
   );

@@ -1,9 +1,19 @@
 import { api } from './api';
 
-// Provedor de LLM + chave (cifrada no backend) + conta caixa/banco padrão, por empresa.
-export const obterConfiguracaoAgente = (empresaId) => api.get(`/empresas/${empresaId}/agente-comprovantes/configuracao`);
-export const salvarConfiguracaoAgente = (empresaId, dados) =>
+// Config no nível da empresa -- conta caixa/banco padrão + liga/desliga geral do agente.
+export const obterConfiguracaoAgenteEmpresa = (empresaId) => api.get(`/empresas/${empresaId}/agente-comprovantes/configuracao`);
+export const salvarConfiguracaoAgenteEmpresa = (empresaId, dados) =>
   api.patch(`/empresas/${empresaId}/agente-comprovantes/configuracao`, dados);
+
+// Cadeia de provedores de LLM -- vários por empresa, em ordem de fallback (mais barato/fraco
+// primeiro). Chave vem decifrada do GET só pra reedição, mesmo padrão de credenciais externas.
+export const listarProvedoresLlm = (empresaId) => api.get(`/empresas/${empresaId}/agente-comprovantes/provedores-llm`);
+export const criarProvedorLlm = (empresaId, dados) => api.post(`/empresas/${empresaId}/agente-comprovantes/provedores-llm`, dados);
+export const atualizarProvedorLlm = (empresaId, id, dados) =>
+  api.patch(`/empresas/${empresaId}/agente-comprovantes/provedores-llm/${id}`, dados);
+export const removerProvedorLlm = (empresaId, id) => api.delete(`/empresas/${empresaId}/agente-comprovantes/provedores-llm/${id}`);
+export const reordenarProvedoresLlm = (empresaId, itens) =>
+  api.patch(`/empresas/${empresaId}/agente-comprovantes/provedores-llm/reordenar`, { itens });
 
 // Código de uso único -- usuário manda "/vincular <CODIGO>" pro bot único da plataforma.
 export const gerarCodigoVinculoTelegram = (empresaId) => api.post(`/empresas/${empresaId}/agente-comprovantes/telegram/gerar-codigo`);

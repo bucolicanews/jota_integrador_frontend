@@ -1,20 +1,22 @@
 import { useState } from 'react';
 import { Bot } from 'lucide-react';
 import LayoutPrincipal from '../../components/layout/LayoutPrincipal';
+import SecaoConfiguracaoAgenteEmpresa from '../../components/empresas/SecaoConfiguracaoAgenteEmpresa';
 import SecaoConfiguracaoLlm from '../../components/empresas/SecaoConfiguracaoLlm';
 import SecaoVinculoTelegram from '../../components/empresas/SecaoVinculoTelegram';
 import SecaoMapeamentosCategoriaConta from '../../components/empresas/SecaoMapeamentosCategoriaConta';
 import { useEmpresaAtiva } from '../../hooks/useEmpresaAtiva';
 
 const ABAS = [
-  { id: 'llm', rotulo: 'Provedor de LLM' },
+  { id: 'geral', rotulo: 'Geral' },
+  { id: 'llm', rotulo: 'Provedores de LLM' },
   { id: 'telegram', rotulo: 'Telegram' },
   { id: 'categorias', rotulo: 'Categorias -- conta' },
 ];
 
 export default function ConfiguracoesAgenteComprovantes() {
   const { empresaId } = useEmpresaAtiva();
-  const [abaAtiva, setAbaAtiva] = useState('llm');
+  const [abaAtiva, setAbaAtiva] = useState('geral');
 
   if (!empresaId) return null;
 
@@ -46,6 +48,7 @@ export default function ConfiguracoesAgenteComprovantes() {
         </div>
 
         <div className="rounded-lg bg-white p-6 shadow">
+          {abaAtiva === 'geral' && <SecaoConfiguracaoAgenteEmpresa empresaId={empresaId} />}
           {abaAtiva === 'llm' && <SecaoConfiguracaoLlm empresaId={empresaId} />}
           {abaAtiva === 'telegram' && <SecaoVinculoTelegram empresaId={empresaId} />}
           {abaAtiva === 'categorias' && <SecaoMapeamentosCategoriaConta empresaId={empresaId} />}
