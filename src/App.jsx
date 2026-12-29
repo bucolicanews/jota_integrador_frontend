@@ -82,6 +82,7 @@ const ContratoModelos = lazy(() => import('./pages/ContratoModelos'));
 const ContratoConfiguracao = lazy(() => import('./pages/ContratoConfiguracao'));
 const ConfiguracaoLancamentos = lazy(() => import('./pages/ConfiguracaoLancamentos'));
 const ConfiguracoesAgenteComprovantes = lazy(() => import('./paginas/configuracoes-agente-comprovantes'));
+const AgentesIaConfiguracaoLlm = lazy(() => import('./paginas/agentes-ia-configuracao-llm'));
 const ComprovantesPendentes = lazy(() => import('./paginas/comprovantes-pendentes'));
 const ContratoBlocos = lazy(() => import('./pages/ContratoBlocos'));
 const AssinarContrato = lazy(() => import('./pages/AssinarContrato'));
@@ -99,6 +100,8 @@ const GerenciarUsuarios = lazy(() => import('./pages/GerenciarUsuarios'));
 const GerenciarPapeis = lazy(() => import('./pages/GerenciarPapeis'));
 const Configuracoes = lazy(() => import('./pages/Configuracoes'));
 const ConsultasSerpro = lazy(() => import('./pages/admin/ConsultasSerpro'));
+const AdminAgentesIa = lazy(() => import('./pages/admin/AdminAgentesIa'));
+const AdminAgentesIaConfiguracao = lazy(() => import('./pages/admin/AdminAgentesIaConfiguracao'));
 const Suporte = lazy(() => import('./pages/Suporte'));
 const PontoEletronico = lazy(() => import('./pages/PontoEletronico'));
 const FolhaPonto = lazy(() => import('./pages/FolhaPonto'));
@@ -354,6 +357,14 @@ export default function App() {
           element={
             <RotaProtegida>
               <ConfiguracoesAgenteComprovantes />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/agentes-ia/minha-chave-llm"
+          element={
+            <RotaProtegida>
+              <AgentesIaConfiguracaoLlm />
             </RotaProtegida>
           }
         />
@@ -890,6 +901,22 @@ export default function App() {
           element={
             <RotaProtegida>
               <ConsultasSerpro />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/admin/agentes-ia"
+          element={
+            <RotaProtegida>
+              <AdminAgentesIa />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/admin/agentes-ia/configuracao"
+          element={
+            <RotaProtegida>
+              <AdminAgentesIaConfiguracao />
             </RotaProtegida>
           }
         />

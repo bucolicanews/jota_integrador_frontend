@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Banknote, Bot, BookOpen, Building2, ClipboardList, Clock, CloudDownload, Coins, Copy, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileText, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, ListTree, PiggyBank, Receipt, ReceiptText, Rss, Scale, Search, Settings, Settings2, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
+import { BarChart3, Banknote, Bot, BookOpen, BrainCircuit, Building2, ClipboardList, Clock, CloudDownload, Coins, Copy, CreditCard, DollarSign, FileArchive, FileCheck2, FileSearch, FileSignature, FileStack, FileText, FileTextIcon, HandCoins, Home, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, Link2, ListChecks, ListPlus, ListTree, PiggyBank, Receipt, ReceiptText, Rss, Scale, Search, Settings, Settings2, ShieldCheck, TrendingUp, Truck, Upload, UserCog, Users, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { usePermissaoRecurso } from '../../hooks/usePermissaoRecurso';
@@ -217,14 +217,25 @@ const SECOES_MENU: SecaoMenu[] = [
     itens: [
       { nome: 'Lançamentos', caminho: '/lancamentos', icone: DollarSign, modulo: 'lancamentos', recurso: 'lancamentos' },
       { nome: 'Configuração de Lançamentos', caminho: '/configuracao-lancamentos', icone: Settings, modulo: 'lancamentos', recurso: 'lancamentos' },
-      { nome: 'Agente de Comprovantes', caminho: '/agente-comprovantes', icone: Bot, modulo: 'agente_comprovantes', recurso: 'agente_comprovantes' },
-      { nome: 'Comprovantes', caminho: '/comprovantes-pendentes', icone: Inbox, modulo: 'agente_comprovantes', recurso: 'agente_comprovantes' },
       { nome: 'Balancete', caminho: '/relatorios/balancete', icone: FileTextIcon, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'DRE', caminho: '/relatorios/dre', icone: BarChart3, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'Balanço Patrimonial', caminho: '/relatorios/balanco', icone: Scale, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'Plano de Contas', caminho: '/plano-contas', icone: BookOpen, modulo: 'plano_contas', recurso: 'plano_contas' },
       { nome: 'Razão', caminho: '/relatorios/razao', icone: BookOpen, modulo: 'relatorios', recurso: 'relatorios' },
       { nome: 'Históricos', caminho: '/historicos', icone: ListChecks, modulo: 'historicos', recurso: 'historicos' },
+    ],
+  },
+  // Seção própria pra reunir TODO item de agente de IA (antes espalhado entre
+  // "Contabilidade" e "Administração") -- cadastro/config são SUPER_ADMIN, comprovantes e
+  // BYOK seguem o módulo/recurso que já tinham.
+  {
+    titulo: 'Agentes',
+    itens: [
+      { nome: 'Agente de Comprovantes', caminho: '/agente-comprovantes', icone: Bot, modulo: 'agente_comprovantes', recurso: 'agente_comprovantes' },
+      { nome: 'Comprovantes', caminho: '/comprovantes-pendentes', icone: Inbox, modulo: 'agente_comprovantes', recurso: 'agente_comprovantes' },
+      { nome: 'Agentes de IA -- minha chave', caminho: '/agentes-ia/minha-chave-llm', icone: BrainCircuit, recurso: 'agentes_ia' },
+      { nome: 'Agentes de IA', caminho: '/admin/agentes-ia', icone: BrainCircuit, papeis: ['SUPER_ADMIN'] },
+      { nome: 'Agentes -- Configuração', caminho: '/admin/agentes-ia/configuracao', icone: Settings2, papeis: ['SUPER_ADMIN'] },
     ],
   },
   // As 3 obrigações SPED juntas numa aba só, pra visão de conjunto -- gated por um módulo

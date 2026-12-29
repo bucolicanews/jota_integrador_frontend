@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, Loader2 } from 'lucide-react';
 import PasswordToggleButton from '../../componentes/ui/PasswordToggleButton';
 import {
   atualizarProvedorLlm,
@@ -8,6 +8,7 @@ import {
   listarProvedoresLlm,
   removerProvedorLlm,
   reordenarProvedoresLlm,
+  testarChaveProvedorLlm,
 } from '../../servicos/agenteComprovantes';
 
 const PROVEDORES = [
@@ -102,6 +103,7 @@ export default function SecaoConfiguracaoLlm({ empresaId }) {
       {provedores.map((provedor, indice) => (
         <LinhaProvedorLlm
           key={provedor.id}
+          empresaId={empresaId}
           provedor={provedor}
           posicao={indice + 1}
           podeSubir={indice > 0}
@@ -114,7 +116,7 @@ export default function SecaoConfiguracaoLlm({ empresaId }) {
       ))}
 
       {adicionando ? (
-        <LinhaProvedorLlm novo aoSalvar={aoCriar} aoCancelar={() => setAdicionando(false)} />
+        <LinhaProvedorLlm novo empresaId={empresaId} aoSalvar={aoCriar} aoCancelar={() => setAdicionando(false)} />
       ) : (
         <button
           type="button"
@@ -128,14 +130,21 @@ export default function SecaoConfiguracaoLlm({ empresaId }) {
   );
 }
 
-function LinhaProvedorLlm({ provedor, posicao, podeSubir, podeDescer, aoMoverCima, aoMoverBaixo, aoSalvar, aoRemover, novo, aoCancelar }) {
+function LinhaProvedorLlm({ empresaId, provedor, posicao, podeSubir, podeDescer, aoMoverCima, aoMoverBaixo, aoSalvar, aoRemover, novo, aoCancelar }) {
   const [editando, setEditando] = useState(Boolean(novo));
   const [chaveVisivel, setChaveVisivel] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [testando, setTestando] = useState(false);
+  const [erroTeste, setErroTeste] = useState(null);
+  // null = chave ainda não validada nesta sessão de edição -- modelo exige teste antes de trocar
+  // (mas é opcional, sempre dá pra deixar em branco e usar o default do provedor).
+  const [modelosDisponiveis, setModelosDisponiveis] = useState(null);
   const {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { dirtyFields },
   } = useForm({
     defaultValues: {
@@ -145,6 +154,13 @@ function LinhaProvedorLlm({ provedor, posicao, podeSubir, podeDescer, aoMoverCim
       ativo: provedor?.ativo ?? true,
     },
   });
+  const provedorLlm = watch('provedorLlm');
+  const chaveApi = watch('chaveApi');
+  const modeloAtual = watch('modelo');
+
+  useEffect(() => {
+    setModelosDisponiveis(null);
+  }, [provedorLlm, chaveApi]);
 
   function cancelar() {
     if (novo) {
@@ -152,8 +168,27 @@ function LinhaProvedorLlm({ provedor, posicao, podeSubir, podeDescer, aoMoverCim
       return;
     }
     setEditando(false);
+    setModelosDisponiveis(null);
     reset();
   }
+
+  async function testarChave() {
+    setTestando(true);
+    setErroTeste(null);
+    try {
+      const { modelos } = await testarChaveProvedorLlm(empresaId, { provedorLlm, chaveApi });
+      setModelosDisponiveis(modelos);
+      if (modeloAtual && !modelos.includes(modeloAtual)) setValue('modelo', '', { shouldDirty: true });
+    } catch (erroRequisicao) {
+      setModelosDisponiveis(null);
+      setErroTeste(erroRequisicao.message ?? 'Não foi possível validar essa chave');
+    } finally {
+      setTestando(false);
+    }
+  }
+
+  // Edição sem trocar a chave mantém o modelo já salvo sem exigir reteste.
+  const opcoesModelo = modelosDisponiveis ?? (!dirtyFields.chaveApi && provedor?.modelo ? [provedor.modelo] : []);
 
   async function submeter(dados) {
     setSalvando(true);
@@ -220,22 +255,42 @@ function LinhaProvedorLlm({ provedor, posicao, podeSubir, podeDescer, aoMoverCim
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-gray-700">Modelo (opcional)</label>
-          <input {...register('modelo')} placeholder="default do provedor" className="rounded-md border border-gray-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
           <label className="mb-1 block text-xs font-medium text-gray-700">Chave de API</label>
-          <div className="relative">
-            <input
-              type={chaveVisivel ? 'text' : 'password'}
-              autoComplete="off"
-              {...register('chaveApi')}
-              className="rounded-md border border-gray-300 px-3 py-2 pr-10 text-sm"
-            />
-            <PasswordToggleButton visible={chaveVisivel} onToggle={() => setChaveVisivel((v) => !v)} />
+          <div className="flex gap-1">
+            <div className="relative">
+              <input
+                type={chaveVisivel ? 'text' : 'password'}
+                autoComplete="off"
+                {...register('chaveApi')}
+                className="rounded-md border border-gray-300 px-3 py-2 pr-10 text-sm"
+              />
+              <PasswordToggleButton visible={chaveVisivel} onToggle={() => setChaveVisivel((v) => !v)} />
+            </div>
+            <button
+              type="button"
+              onClick={testarChave}
+              disabled={testando || !chaveApi}
+              className="flex items-center gap-1 rounded-md border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              {testando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Testar chave
+            </button>
           </div>
         </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-gray-700">Modelo (opcional)</label>
+          <select {...register('modelo')} className="rounded-md border border-gray-300 px-3 py-2 text-sm">
+            <option value="">-- padrão do provedor --</option>
+            {opcoesModelo.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
+
+      {erroTeste && <p className="text-xs text-red-700">{erroTeste}</p>}
 
       {!novo && (
         <label className="flex items-center gap-2 text-xs text-gray-700">

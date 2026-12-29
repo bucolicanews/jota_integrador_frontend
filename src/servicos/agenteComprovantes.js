@@ -8,6 +8,7 @@ export const salvarConfiguracaoAgenteEmpresa = (empresaId, dados) =>
 // Cadeia de provedores de LLM -- vários por empresa, em ordem de fallback (mais barato/fraco
 // primeiro). Chave vem decifrada do GET só pra reedição, mesmo padrão de credenciais externas.
 export const listarProvedoresLlm = (empresaId) => api.get(`/empresas/${empresaId}/agente-comprovantes/provedores-llm`);
+export const testarChaveProvedorLlm = (empresaId, dados) => api.post(`/empresas/${empresaId}/agente-comprovantes/provedores-llm/testar-chave`, dados);
 export const criarProvedorLlm = (empresaId, dados) => api.post(`/empresas/${empresaId}/agente-comprovantes/provedores-llm`, dados);
 export const atualizarProvedorLlm = (empresaId, id, dados) =>
   api.patch(`/empresas/${empresaId}/agente-comprovantes/provedores-llm/${id}`, dados);
