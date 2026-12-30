@@ -160,7 +160,7 @@ export default function ContratoModelos() {
       </Card>
 
       <Dialog open={dialogAberto} onOpenChange={setDialogAberto}>
-        <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto md:max-w-[85%]">
+        <DialogContent className="max-h-[95vh] max-w-md overflow-y-auto md:max-w-[95vw]">
           <DialogHeader>
             <DialogTitle>{modeloParaEditar ? 'Editar modelo' : 'Novo modelo de contrato'}</DialogTitle>
           </DialogHeader>

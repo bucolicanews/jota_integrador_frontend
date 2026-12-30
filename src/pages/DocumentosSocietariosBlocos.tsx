@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Copy, Edit, Layers, Loader2, PlusCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Edit, Layers, Loader2, PlusCircle, Search, Trash2 } from 'lucide-react';
 import LayoutPrincipal from '../components/layout/LayoutPrincipal';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -76,6 +76,22 @@ export default function DocumentosSocietariosBlocos() {
   const [dialogAberto, setDialogAberto] = useState(false);
   const [blocoParaEditar, setBlocoParaEditar] = useState<any | null>(null);
   const [excluindo, setExcluindo] = useState<string | null>(null);
+  const [busca, setBusca] = useState('');
+  const [filtroTipo, setFiltroTipo] = useState('');
+
+  const tiposDisponiveis = useMemo(
+    () => [...new Set(blocos.map((b) => b.tipoBloco).filter(Boolean))].sort(),
+    [blocos],
+  );
+
+  const blocosFiltrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return blocos.filter((b) => {
+      if (filtroTipo && b.tipoBloco !== filtroTipo) return false;
+      if (!termo) return true;
+      return b.titulo.toLowerCase().includes(termo) || (b.conteudo ?? '').toLowerCase().includes(termo);
+    });
+  }, [blocos, busca, filtroTipo]);
 
   function carregar() {
     if (!empresaId) return;
@@ -134,6 +150,34 @@ export default function DocumentosSocietariosBlocos() {
         </Button>
       </div>
 
+      {blocos.length > 0 && (
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por título ou conteúdo..."
+              className="pl-9"
+            />
+          </div>
+          {tiposDisponiveis.length > 0 && (
+            <select
+              value={filtroTipo}
+              onChange={(e) => setFiltroTipo(e.target.value)}
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm sm:w-48"
+            >
+              <option value="">Todos os tipos</option>
+              {tiposDisponiveis.map((tipo) => (
+                <option key={tipo} value={tipo}>
+                  {tipo}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+
       {carregando ? (
         <div className="flex justify-center py-8">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -142,9 +186,13 @@ export default function DocumentosSocietariosBlocos() {
         <Card>
           <CardContent className="py-8 text-center text-muted-foreground">Nenhum bloco cadastrado.</CardContent>
         </Card>
+      ) : blocosFiltrados.length === 0 ? (
+        <Card>
+          <CardContent className="py-8 text-center text-muted-foreground">Nenhum bloco encontrado pra esse filtro.</CardContent>
+        </Card>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {blocos.map((b) => (
+          {blocosFiltrados.map((b) => (
             <Card key={b.id}>
               <CardContent className="space-y-2 p-4">
                 <div className="flex items-start justify-between gap-2">
@@ -185,7 +233,7 @@ export default function DocumentosSocietariosBlocos() {
       )}
 
       <Dialog open={dialogAberto} onOpenChange={setDialogAberto}>
-        <DialogContent className="max-w-md md:max-w-[70%]">
+        <DialogContent className="max-h-[95vh] max-w-md overflow-y-auto md:max-w-[95vw]">
           <DialogHeader>
             <DialogTitle>{blocoParaEditar ? 'Editar bloco' : 'Novo bloco societário'}</DialogTitle>
           </DialogHeader>
