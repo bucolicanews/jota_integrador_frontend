@@ -33,10 +33,16 @@ import { listarContadores, obterContador } from '../../servicos/contadores';
 import { testarConexaoSerpro } from '../../servicos/acessoSerpro';
 import { notificarSaldoCreditosAtualizado } from '../../servicos/creditos';
 import { validarCpfOuCnpj } from '../../utils/validarCpfOuCnpj';
+import { buscarCep } from '../../utils/viaCep';
 
 const formatarCnpj = (valor) => {
   const digitos = (valor ?? '').replace(/\D/g, '');
   return digitos.length === 14 ? digitos.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : valor ?? '';
+};
+
+const formatarCep = (valor) => {
+  const digitos = (valor ?? '').replace(/\D/g, '');
+  return digitos.length <= 8 ? digitos.replace(/(\d{5})(\d{0,3})/, (_, a, b) => (b ? `${a}-${b}` : a)) : valor;
 };
 
 const formatarCpf = (valor) => {
@@ -179,6 +185,7 @@ export default function ContabilEmpresaDetalhe() {
   const [resultadoTeste, setResultadoTeste] = useState(null);
   const [abaAtiva, setAbaAtiva] = useState('dados');
   const [preenchendoComDadosContador, setPreenchendoComDadosContador] = useState(false);
+  const [buscandoCep, setBuscandoCep] = useState(false);
 
   const { register, handleSubmit, reset, watch, setValue, formState: { errors, isDirty } } = useForm();
   const tipoPessoaForm = watch('tipoPessoa');
@@ -228,6 +235,13 @@ export default function ContabilEmpresaDetalhe() {
         tipoPessoa: dados.tipoPessoa ?? 'juridica',
         crc: dados.crc ?? '',
         contadorId: dados.contadorId,
+        cep: dados.cep ?? '',
+        endereco: dados.endereco ?? '',
+        numero: dados.numero ?? '',
+        complemento: dados.complemento ?? '',
+        bairro: dados.bairro ?? '',
+        cidade: dados.cidade ?? '',
+        estado: dados.estado ?? '',
       });
       setCorrigindoCnpj(false);
       setTransferindoCarteira(false);
@@ -251,6 +265,21 @@ export default function ContabilEmpresaDetalhe() {
         .catch((erroRequisicao) => setErro(erroRequisicao.message));
     }
   }, [ehSuperAdmin]);
+
+  async function aoMudarCep(evento) {
+    const formatado = formatarCep(evento.target.value);
+    setValue('cep', formatado);
+
+    if (formatado.replace(/\D/g, '').length !== 8) return;
+    setBuscandoCep(true);
+    const endereco = await buscarCep(formatado);
+    setBuscandoCep(false);
+    if (!endereco) return;
+    setValue('endereco', endereco.logradouro, { shouldDirty: true });
+    setValue('bairro', endereco.bairro, { shouldDirty: true });
+    setValue('cidade', endereco.cidade, { shouldDirty: true });
+    setValue('estado', endereco.estado, { shouldDirty: true });
+  }
 
   function aoClicarTransferirCarteira() {
     const confirmado = window.confirm(
@@ -300,6 +329,13 @@ export default function ContabilEmpresaDetalhe() {
         email: dados.email || null,
         regimeTributario: dados.regimeTributario || null,
         apuracaoIbsCbsHibrida: dados.regimeTributario === 'simples_nacional' ? dados.apuracaoIbsCbsHibrida : false,
+        cep: dados.cep || null,
+        endereco: dados.endereco || null,
+        numero: dados.numero || null,
+        complemento: dados.complemento || null,
+        bairro: dados.bairro || null,
+        cidade: dados.cidade || null,
+        estado: dados.estado || null,
         ...(empresa.tipo === 'interna_contador' ? { tipoPessoa: dados.tipoPessoa, crc: dados.crc || null } : {}),
       });
       await carregar();
@@ -498,6 +534,44 @@ export default function ContabilEmpresaDetalhe() {
                   className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
                 />
                 {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
+              </div>
+
+              {/* Endereço -- usado nas tags EMPRESA_* de contrato/documento societário quando
+                  esta empresa (não a `interna_contador`) é a CONTRATADA (ver docs/BANCO_DE_DADOS.md). */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">CEP</label>
+                  <input {...register('cep')} onChange={aoMudarCep} maxLength={9} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                  {buscandoCep && <p className="mt-1 text-xs text-gray-500">Buscando endereço...</p>}
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-sm font-medium text-gray-700">Endereço</label>
+                  <input {...register('endereco')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">Número</label>
+                  <input {...register('numero')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">Complemento</label>
+                  <input {...register('complemento')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">Bairro</label>
+                  <input {...register('bairro')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-sm font-medium text-gray-700">Cidade</label>
+                  <input {...register('cidade')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">UF</label>
+                  <input maxLength={2} {...register('estado')} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+                </div>
               </div>
 
               {empresa.tipo === 'interna_contador' && (

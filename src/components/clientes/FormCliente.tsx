@@ -16,6 +16,8 @@ function formatarCep(valor: string) {
   return digitos.length <= 8 ? digitos.replace(/(\d{5})(\d{0,3})/, (_, a, b) => (b ? `${a}-${b}` : a)) : valor;
 }
 
+type TipoPessoaCliente = 'fisica' | 'juridica';
+
 interface Cliente {
   // Ausente = só prefill (criação nova), nunca edição -- ver isEditing abaixo.
   id?: string;
@@ -31,6 +33,9 @@ interface Cliente {
   bairro: string | null;
   cidade: string | null;
   estado: string | null;
+  tipoPessoa?: TipoPessoaCliente;
+  socioNome?: string | null;
+  socioDocumento?: string | null;
   // Só relevante em criação via "Virar cliente" (ContabilEmpresas) -- nunca editável no
   // formulário, só passado adiante pro backend revalidar posse e gravar o vínculo.
   empresaVinculadaId?: string | null;
@@ -49,6 +54,9 @@ interface DadosFormulario {
   bairro: string;
   cidade: string;
   estado: string;
+  tipoPessoa: TipoPessoaCliente;
+  socioNome: string;
+  socioDocumento: string;
 }
 
 interface FormClienteProps {
@@ -85,8 +93,13 @@ export default function FormCliente({ empresaId, clienteInicial, onSaveComplete 
       bairro: clienteInicial?.bairro ?? '',
       cidade: clienteInicial?.cidade ?? '',
       estado: clienteInicial?.estado ?? '',
+      tipoPessoa: clienteInicial?.tipoPessoa ?? 'juridica',
+      socioNome: clienteInicial?.socioNome ?? '',
+      socioDocumento: clienteInicial?.socioDocumento ?? '',
     },
   });
+
+  const tipoPessoa = watch('tipoPessoa');
 
   async function aoMudarCep(evento: React.ChangeEvent<HTMLInputElement>) {
     const formatado = formatarCep(evento.target.value);
@@ -142,6 +155,11 @@ export default function FormCliente({ empresaId, clienteInicial, onSaveComplete 
       bairro: dados.bairro || null,
       cidade: dados.cidade || null,
       estado: dados.estado || null,
+      tipoPessoa: dados.tipoPessoa,
+      // Sócio administrador só existe pra pessoa jurídica -- PF nunca grava esses campos,
+      // mesmo que tenham sobrado preenchidos de uma troca de tipo no formulário.
+      socioNome: dados.tipoPessoa === 'juridica' ? dados.socioNome || null : null,
+      socioDocumento: dados.tipoPessoa === 'juridica' ? dados.socioDocumento || null : null,
     };
     try {
       if (isEditing && clienteInicial?.id) {
@@ -163,6 +181,20 @@ export default function FormCliente({ empresaId, clienteInicial, onSaveComplete 
 
   return (
     <form onSubmit={handleSubmit(aoSubmeter)} className="space-y-3">
+      <div className="space-y-1.5">
+        <Label>Tipo de pessoa *</Label>
+        <div className="flex gap-4">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" value="fisica" {...register('tipoPessoa', { required: true })} />
+            Pessoa física
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" value="juridica" {...register('tipoPessoa', { required: true })} />
+            Pessoa jurídica
+          </label>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="space-y-1.5">
           <Label>Nome *</Label>
@@ -170,10 +202,30 @@ export default function FormCliente({ empresaId, clienteInicial, onSaveComplete 
           {errors.nome && <p className="text-xs text-destructive">Obrigatório</p>}
         </div>
         <div className="space-y-1.5">
-          <Label>Razão social</Label>
-          <Input {...register('razaoSocial')} />
+          <Label>Razão social{tipoPessoa === 'juridica' && ' *'}</Label>
+          <Input {...register('razaoSocial', { required: tipoPessoa === 'juridica' })} />
+          {errors.razaoSocial && <p className="text-xs text-destructive">Obrigatório pra pessoa jurídica</p>}
         </div>
       </div>
+
+      {tipoPessoa === 'juridica' && (
+        <>
+          <Separator />
+          <p className="text-sm font-semibold">Sócio administrador</p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Nome do sócio administrador *</Label>
+              <Input {...register('socioNome', { required: tipoPessoa === 'juridica' })} />
+              {errors.socioNome && <p className="text-xs text-destructive">Obrigatório pra pessoa jurídica</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label>CPF do sócio administrador *</Label>
+              <Input {...register('socioDocumento', { required: tipoPessoa === 'juridica', validate: (v) => tipoPessoa !== 'juridica' || !v || validarCpfOuCnpj(v) || 'CPF inválido' })} />
+              {errors.socioDocumento && <p className="text-xs text-destructive">{errors.socioDocumento.message ?? 'Obrigatório pra pessoa jurídica'}</p>}
+            </div>
+          </div>
+        </>
+      )}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="space-y-1.5">

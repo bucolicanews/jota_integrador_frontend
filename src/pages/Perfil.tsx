@@ -13,8 +13,14 @@ import { api } from '../servicos/api';
 import { obterMeuPerfil, atualizarMeuNome, atualizarMeuEmail, atualizarMeuAvatar } from '../servicos/perfil';
 import { atualizarContador, corrigirCnpjCpfContador, obterMeuContador } from '../servicos/contadores';
 import { validarCpfOuCnpj } from '../utils/validarCpfOuCnpj';
+import { buscarCep } from '../utils/viaCep';
 import { showError, showSuccess } from '../utils/toast';
 import { ROTULO_PAPEL } from '../constantes/papeis';
+
+const formatarCep = (valor: string) => {
+  const digitos = (valor ?? '').replace(/\D/g, '');
+  return digitos.length <= 8 ? digitos.replace(/(\d{5})(\d{0,3})/, (_, a, b) => (b ? `${a}-${b}` : a)) : valor;
+};
 
 const formatarCnpjCpf = (valor: string) => {
   const digitos = (valor ?? '').replace(/\D/g, '');
@@ -37,6 +43,13 @@ interface DadosEscritorio {
   email: string;
   telefone: string;
   cnpjCpf: string;
+  cep: string;
+  endereco: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  estado: string;
 }
 
 /**
@@ -63,6 +76,7 @@ export default function Perfil() {
   const [novoEmail, setNovoEmail] = useState('');
   const [salvandoEmail, setSalvandoEmail] = useState(false);
   const [erroEmail, setErroEmail] = useState<string | null>(null);
+  const [buscandoCepEscritorio, setBuscandoCepEscritorio] = useState(false);
 
   const {
     register: registrarNome,
@@ -82,6 +96,7 @@ export default function Perfil() {
     register: registrarEscritorio,
     handleSubmit: handleSubmitEscritorio,
     reset: resetEscritorio,
+    setValue: setValueEscritorio,
     formState: { errors: errosEscritorio, isSubmitting: salvandoEscritorio },
   } = useForm<DadosEscritorio>();
 
@@ -91,9 +106,36 @@ export default function Perfil() {
     obterMeuContador()
       .then((dados) => {
         setEscritorio(dados);
-        resetEscritorio({ nome: dados.nome, email: dados.email, telefone: dados.telefone ?? '', cnpjCpf: dados.cnpjCpf });
+        resetEscritorio({
+          nome: dados.nome,
+          email: dados.email,
+          telefone: dados.telefone ?? '',
+          cnpjCpf: dados.cnpjCpf,
+          cep: dados.cep ?? '',
+          endereco: dados.endereco ?? '',
+          numero: dados.numero ?? '',
+          complemento: dados.complemento ?? '',
+          bairro: dados.bairro ?? '',
+          cidade: dados.cidade ?? '',
+          estado: dados.estado ?? '',
+        });
       })
       .catch((erro) => showError(erro.message));
+  }
+
+  async function aoMudarCepEscritorio(evento: React.ChangeEvent<HTMLInputElement>) {
+    const formatado = formatarCep(evento.target.value);
+    setValueEscritorio('cep', formatado);
+
+    if (formatado.replace(/\D/g, '').length !== 8) return;
+    setBuscandoCepEscritorio(true);
+    const endereco = await buscarCep(formatado);
+    setBuscandoCepEscritorio(false);
+    if (!endereco) return;
+    setValueEscritorio('endereco', endereco.logradouro, { shouldDirty: true });
+    setValueEscritorio('bairro', endereco.bairro, { shouldDirty: true });
+    setValueEscritorio('cidade', endereco.cidade, { shouldDirty: true });
+    setValueEscritorio('estado', endereco.estado, { shouldDirty: true });
   }
 
   function aoClicarCorrigirDoc() {
@@ -108,7 +150,18 @@ export default function Perfil() {
       if (corrigindoDoc && dados.cnpjCpf.replace(/\D/g, '') !== escritorio.cnpjCpf) {
         await corrigirCnpjCpfContador(escritorio.id, dados.cnpjCpf);
       }
-      await atualizarContador(escritorio.id, { nome: dados.nome, email: dados.email, telefone: dados.telefone || null });
+      await atualizarContador(escritorio.id, {
+        nome: dados.nome,
+        email: dados.email,
+        telefone: dados.telefone || null,
+        cep: dados.cep || null,
+        endereco: dados.endereco || null,
+        numero: dados.numero || null,
+        complemento: dados.complemento || null,
+        bairro: dados.bairro || null,
+        cidade: dados.cidade || null,
+        estado: dados.estado || null,
+      });
       setCorrigindoDoc(false);
       carregarEscritorio();
       showSuccess('Dados do escritório atualizados.');
@@ -498,6 +551,36 @@ export default function Perfil() {
               <div className="space-y-1.5">
                 <Label>Telefone</Label>
                 <Input {...registrarEscritorio('telefone')} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>CEP</Label>
+                <Input {...registrarEscritorio('cep')} onChange={aoMudarCepEscritorio} maxLength={9} />
+                {buscandoCepEscritorio && <p className="text-xs text-muted-foreground">Buscando endereço...</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label>Endereço</Label>
+                <Input {...registrarEscritorio('endereco')} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Número</Label>
+                <Input {...registrarEscritorio('numero')} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Complemento</Label>
+                <Input {...registrarEscritorio('complemento')} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Bairro</Label>
+                <Input {...registrarEscritorio('bairro')} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Cidade</Label>
+                <Input {...registrarEscritorio('cidade')} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>UF</Label>
+                <Input maxLength={2} {...registrarEscritorio('estado')} />
               </div>
 
               <div className="md:col-span-2">

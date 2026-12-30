@@ -267,6 +267,11 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
   const [clienteNome, setClienteNome] = useState(clienteNomeInicial ?? '');
   const [clienteEmail, setClienteEmail] = useState(clienteEmailInicial ?? '');
   const [erroLocal, setErroLocal] = useState(null);
+  // Separado de erroLocal (validação de clique) de propósito -- esse aqui derruba a tela
+  // inteira pra uma mensagem (sem form, sem planos pra escolher), então só pode disparar
+  // quando a carga inicial de planos/status falha de verdade, nunca por "esqueceu de
+  // preencher o nome do cliente" (bug real: usuário ficava preso sem botão de fechar).
+  const [erroCarregamento, setErroCarregamento] = useState(null);
 
   useEffect(() => {
     Promise.all([listarPlanos(), listarPlanosRevendaCreditos(contadorId), obterStatusPagbankConta(contadorId)])
@@ -275,7 +280,7 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
         setPlanosRevenda(listaRevenda.filter((p) => p.ativo));
         setStatusPagbank(status);
       })
-      .catch((e) => setErroLocal(e.message));
+      .catch((e) => setErroCarregamento(e.message));
   }, [contadorId]);
 
   const planoSelecionado = planos ? planos.find((p) => p.id === planoId) ?? null : null;
@@ -292,7 +297,18 @@ function EtapaPlano({ contadorId, ehSuperAdmin, erro, enviando, clienteNomeInici
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planoId]);
 
-  if (erroLocal) return <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{erroLocal}</p>;
+  if (erroCarregamento) {
+    return (
+      <div className="space-y-3">
+        <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{erroCarregamento}</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={onVoltar} className="flex-1 rounded-md border border-gray-300 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Voltar
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (!planos || !statusPagbank) return <p className="text-sm text-gray-500">Carregando planos...</p>;
 
   const planosOrdenados = [...planos].sort((a, b) => (b.gratuito ? 1 : 0) - (a.gratuito ? 1 : 0));
