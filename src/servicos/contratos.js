@@ -49,9 +49,5 @@ export const obterUrlSelfie = (empresaId, id) => api.get(`${base(empresaId)}/${i
 // assinatura (/assinar-contrato/:token), que roda fora do login.
 export const obterContratoPublico = (token) => api.get(`/assinatura-publica/${token}`);
 
-export const assinarContratoPublico = (token, { nome, selfie }) => {
-  const formData = new FormData();
-  formData.append('nome', nome);
-  formData.append('selfie', selfie);
-  return api.postFormData(`/assinatura-publica/${token}/assinar`, formData);
-};
+export const assinarContratoPublico = (token, { nome, concordo }) =>
+  api.post(`/assinatura-publica/${token}/assinar`, { nome, concordo });

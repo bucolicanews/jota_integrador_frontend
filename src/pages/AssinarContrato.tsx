@@ -12,8 +12,9 @@ const fmt = (v: number | null) => (v == null ? null : new Intl.NumberFormat('pt-
 
 /**
  * Rota PÚBLICA, fora de RotaProtegida/RotaPublica -- cliente final assina sem login.
- * Sem captura de câmera ao vivo: <input capture="user"> abre a câmera frontal no
- * mobile, cai pra upload normal no desktop (simplificação deliberada da Fase 6).
+ * Assinatura simples: nome + declaração de ciência/concordância, sem selfie -- o
+ * backend (AssinarContratoPublicoUseCase) ainda aceita o campo selfie por compat, mas
+ * esse fluxo nunca envia.
  */
 export default function AssinarContrato() {
   const { token } = useParams();
@@ -22,7 +23,7 @@ export default function AssinarContrato() {
   const [erroCarregar, setErroCarregar] = useState<string | null>(null);
 
   const [nome, setNome] = useState('');
-  const [selfie, setSelfie] = useState<File | null>(null);
+  const [concordo, setConcordo] = useState(false);
   const [assinando, setAssinando] = useState(false);
   const [erroAssinar, setErroAssinar] = useState<string | null>(null);
   const [assinado, setAssinado] = useState(false);
@@ -40,14 +41,14 @@ export default function AssinarContrato() {
       setErroAssinar('Informe seu nome completo');
       return;
     }
-    if (!selfie) {
-      setErroAssinar('Envie uma foto (selfie) para confirmar a assinatura');
+    if (!concordo) {
+      setErroAssinar('Marque que está ciente e concorda com os termos do contrato');
       return;
     }
     setErroAssinar(null);
     setAssinando(true);
     try {
-      await assinarContratoPublico(token!, { nome, selfie });
+      await assinarContratoPublico(token!, { nome, concordo });
       setAssinado(true);
     } catch (e: any) {
       setErroAssinar(e.message ?? 'Não foi possível registrar a assinatura');
@@ -95,17 +96,21 @@ export default function AssinarContrato() {
                 <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Digite seu nome como assinatura" />
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Selfie de confirmação *</Label>
-                <Input type="file" accept="image/*" capture="user" onChange={(e) => setSelfie(e.target.files?.[0] ?? null)} />
-                <p className="text-xs text-muted-foreground">Abre a câmera do celular, ou escolha uma foto no computador.</p>
-              </div>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={concordo}
+                  onChange={(e) => setConcordo(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                />
+                Estou ciente e concordo com os termos deste contrato.
+              </label>
 
               {erroAssinar && <p className="text-sm text-destructive">{erroAssinar}</p>}
 
               <Button className="w-full" disabled={assinando} onClick={assinar}>
                 {assinando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Confirmar assinatura
+                Concordar
               </Button>
             </div>
           )}
