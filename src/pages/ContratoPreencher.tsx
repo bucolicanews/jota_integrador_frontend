@@ -87,7 +87,9 @@ export default function ContratoPreencher() {
         }
         const tagsCustomizadas: Record<string, string> = {};
         for (const [k, v] of Object.entries(c.valoresTags ?? {})) {
-          if (!TAGS_SISTEMA.includes(k)) tagsCustomizadas[k] = v as string;
+          // BLOCO_<id> também é automática (ver resolverTagsDeBlocos no backend) -- nunca
+          // mostrar como campo pra editar na mão, mesmo critério de TAGS_SISTEMA.
+          if (!TAGS_SISTEMA.includes(k) && !k.startsWith('BLOCO_')) tagsCustomizadas[k] = v as string;
         }
         setValoresManuais(tagsCustomizadas);
         setComValor(c.valorTotal != null);
@@ -105,7 +107,9 @@ export default function ContratoPreencher() {
 
   const tagsManuais = useMemo(() => {
     if (!modelo) return [];
-    return extrairTagsDoTemplate(modelo.conteudoTemplate).filter((t) => !TAGS_SISTEMA.includes(t));
+    // BLOCO_<id> é automática (resolvida no backend a partir do bloco atual, ver
+    // resolverTagsDeBlocos) -- nunca pedir valor manual pra ela, mesmo critério de TAGS_SISTEMA.
+    return extrairTagsDoTemplate(modelo.conteudoTemplate).filter((t) => !TAGS_SISTEMA.includes(t) && !t.startsWith('BLOCO_'));
   }, [modelo]);
 
   // "Incluir valor do plano"/"Avisar e bloquear se não pago" só fazem sentido quando o

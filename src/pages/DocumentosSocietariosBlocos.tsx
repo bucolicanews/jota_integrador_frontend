@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { listarBlocosSocietarios, criarBlocoSocietario, atualizarBlocoSocietario, excluirBlocoSocietario } from '../servicos/documentosSocietarios';
 import { showError, showSuccess } from '../utils/toast';
+import { tagDeBloco } from '../utils/tagDeBloco';
 
 function FormBloco({ empresaId, blocoInicial, onSaveComplete }: any) {
   const isEditing = !!blocoInicial;
@@ -105,6 +106,11 @@ export default function DocumentosSocietariosBlocos() {
     showSuccess('Conteúdo copiado.');
   }
 
+  function copiarTag(bloco: any) {
+    navigator.clipboard.writeText(`{{${tagDeBloco(bloco.id)}}}`);
+    showSuccess('Tag copiada.');
+  }
+
   if (!empresaId) return null;
 
   return (
@@ -164,9 +170,14 @@ export default function DocumentosSocietariosBlocos() {
                   </div>
                 </div>
                 <p className="line-clamp-4 text-sm text-muted-foreground">{b.conteudo}</p>
-                <Button size="sm" variant="outline" className="w-full" onClick={() => copiar(b)}>
-                  <Copy className="mr-1.5 h-3.5 w-3.5" /> Copiar conteúdo
-                </Button>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" className="flex-1" onClick={() => copiar(b)}>
+                    <Copy className="mr-1.5 h-3.5 w-3.5" /> Copiar conteúdo
+                  </Button>
+                  <Button size="sm" variant="outline" className="flex-1" onClick={() => copiarTag(b)}>
+                    <Copy className="mr-1.5 h-3.5 w-3.5" /> Copiar tag
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))}

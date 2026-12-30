@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
-import { obterModeloSocietario, criarDocumentoSocietario } from '../servicos/documentosSocietarios';
+import { obterModeloSocietario, criarDocumentoSocietario, listarBlocosSocietarios } from '../servicos/documentosSocietarios';
 import { listarClientes } from '../servicos/clientes';
 import { renderizarTags, extrairTagsDoTemplate } from '../utils/renderizarTags';
+import { tagDeBloco } from '../utils/tagDeBloco';
 import { showError, showSuccess } from '../utils/toast';
 
 export default function DocumentoSocietarioGerar() {
@@ -25,23 +26,36 @@ export default function DocumentoSocietarioGerar() {
   const [clienteId, setClienteId] = useState('');
   const [dataRegistro, setDataRegistro] = useState('');
   const [valoresTags, setValoresTags] = useState<Record<string, string>>({});
+  const [blocos, setBlocos] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     if (!empresaId || !modeloId) return;
-    Promise.all([obterModeloSocietario(empresaId, modeloId), listarClientes(empresaId, true)])
-      .then(([m, cs]) => {
+    Promise.all([obterModeloSocietario(empresaId, modeloId), listarClientes(empresaId, true), listarBlocosSocietarios(empresaId)])
+      .then(([m, cs, bs]) => {
         setModelo(m);
         setTitulo(m.titulo);
         setClientes(cs);
+        setBlocos(bs);
       })
       .catch((e) => showError(e.message))
       .finally(() => setCarregando(false));
   }, [empresaId, modeloId]);
 
-  const tags = useMemo(() => (modelo ? extrairTagsDoTemplate(modelo.conteudoTemplate) : []), [modelo]);
-  const preview = useMemo(() => (modelo ? renderizarTags(modelo.conteudoTemplate, valoresTags) : ''), [modelo, valoresTags]);
+  // BLOCO_<id> é automática (resolvida no backend a partir do bloco atual, ver
+  // resolverTagsDeBlocos) -- nunca pedir valor manual pra ela, mesmo critério das demais tags.
+  const tags = useMemo(
+    () => (modelo ? extrairTagsDoTemplate(modelo.conteudoTemplate).filter((t) => !t.startsWith('BLOCO_')) : []),
+    [modelo],
+  );
+  // Preview só pra conferência antes de gerar -- o conteúdo de verdade é sempre renderizado
+  // no backend (criarDocumentoSocietario), que já faz esse merge de blocos de novo.
+  const tagsBlocos = useMemo(() => Object.fromEntries(blocos.map((b) => [tagDeBloco(b.id), b.conteudo])), [blocos]);
+  const preview = useMemo(
+    () => (modelo ? renderizarTags(modelo.conteudoTemplate, { ...valoresTags, ...tagsBlocos }) : ''),
+    [modelo, valoresTags, tagsBlocos],
+  );
 
   async function gerar() {
     if (!titulo.trim()) {

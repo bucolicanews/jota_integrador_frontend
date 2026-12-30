@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2 } from 'lucide-react';
 import EditorTemplateTags from '../contratos/EditorTemplateTags';
-import { criarModeloSocietario, atualizarModeloSocietario } from '../../servicos/documentosSocietarios';
+import { criarModeloSocietario, atualizarModeloSocietario, listarBlocosSocietarios } from '../../servicos/documentosSocietarios';
 import { showSuccess } from '../../utils/toast';
 
 // Documento societário não tem catálogo de tags próprio no backend (diferente de
@@ -52,8 +52,15 @@ export default function FormModeloSocietario({ empresaId, modeloInicial, onSaveC
   const [tipoDocumento, setTipoDocumento] = useState(modeloInicial?.tipoDocumento ?? '');
   const [conteudoTemplate, setConteudoTemplate] = useState(modeloInicial?.conteudoTemplate ?? '');
   const [tipoConteudo, setTipoConteudo] = useState<'html' | 'texto'>(modeloInicial?.tipoConteudo ?? 'texto');
+  const [blocos, setBlocos] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    listarBlocosSocietarios(empresaId)
+      .then(setBlocos)
+      .catch(() => setBlocos([]));
+  }, [empresaId]);
 
   async function salvar() {
     if (!titulo.trim() || !tipoDocumento.trim() || !conteudoTemplate.trim()) {
@@ -91,7 +98,14 @@ export default function FormModeloSocietario({ empresaId, modeloInicial, onSaveC
         </div>
       </div>
 
-      <EditorTemplateTags conteudo={conteudoTemplate} onConteudoChange={setConteudoTemplate} tipoConteudo={tipoConteudo} onTipoConteudoChange={setTipoConteudo} tags={TAGS_SOCIETARIO} />
+      <EditorTemplateTags
+        conteudo={conteudoTemplate}
+        onConteudoChange={setConteudoTemplate}
+        tipoConteudo={tipoConteudo}
+        onTipoConteudoChange={setTipoConteudo}
+        tags={TAGS_SOCIETARIO}
+        blocos={blocos}
+      />
 
       {erro && <p className="text-sm text-destructive">{erro}</p>}
 

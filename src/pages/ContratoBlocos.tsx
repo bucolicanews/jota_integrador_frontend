@@ -11,6 +11,7 @@ import EditorTemplateTags from '../components/contratos/EditorTemplateTags';
 import { useEmpresaAtiva } from '../hooks/useEmpresaAtiva';
 import { listarBlocosContrato, criarBlocoContrato, atualizarBlocoContrato, excluirBlocoContrato, obterCatalogoTags } from '../servicos/contratos';
 import { showError, showSuccess } from '../utils/toast';
+import { tagDeBloco } from '../utils/tagDeBloco';
 
 // Conteúdo salvo não guarda se veio do editor HTML ou texto simples -- detecta pela
 // presença de tag (mesmo truque de ContratoDetalhe.abrirEdicao). Bloco novo nasce em
@@ -76,7 +77,10 @@ function FormBloco({ empresaId, blocoInicial, onSaveComplete }: any) {
         tags={tags}
         label="Conteúdo *"
       />
-      <p className="text-xs text-muted-foreground">Inserido direto no editor do modelo (no cursor) quando usado via "Inserir bloco".</p>
+      <p className="text-xs text-muted-foreground">
+        Vira uma tag ({'{{BLOCO_<id>}}'}) quando inserido no modelo via "Inserir bloco" -- editar o conteúdo aqui depois
+        atualiza automaticamente todo modelo que já usa esse bloco, sem precisar reabrir e inserir de novo.
+      </p>
       {erro && <p className="text-sm text-destructive">{erro}</p>}
       <Button className="w-full" disabled={salvando} onClick={salvar}>
         {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -121,6 +125,11 @@ export default function ContratoBlocos() {
   function copiar(bloco: any) {
     navigator.clipboard.writeText(bloco.conteudo);
     showSuccess('Conteúdo copiado.');
+  }
+
+  function copiarTag(bloco: any) {
+    navigator.clipboard.writeText(`{{${tagDeBloco(bloco.id)}}}`);
+    showSuccess('Tag copiada.');
   }
 
   if (!empresaId) return null;
@@ -182,9 +191,14 @@ export default function ContratoBlocos() {
                   </div>
                 </div>
                 <p className="line-clamp-4 text-sm text-muted-foreground">{b.conteudo}</p>
-                <Button size="sm" variant="outline" className="w-full" onClick={() => copiar(b)}>
-                  <Copy className="mr-1.5 h-3.5 w-3.5" /> Copiar conteúdo
-                </Button>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" className="flex-1" onClick={() => copiar(b)}>
+                    <Copy className="mr-1.5 h-3.5 w-3.5" /> Copiar conteúdo
+                  </Button>
+                  <Button size="sm" variant="outline" className="flex-1" onClick={() => copiarTag(b)}>
+                    <Copy className="mr-1.5 h-3.5 w-3.5" /> Copiar tag
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))}

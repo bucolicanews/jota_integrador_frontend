@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
+import DOMPurify from 'dompurify';
 import { Code, Edit, Tag as TagIcon, Layers } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -14,6 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { renderizarTags } from '../../utils/renderizarTags';
+import { tagDeBloco } from '../../utils/tagDeBloco';
 
 interface BlocoDisponivel {
   id: string;
@@ -35,9 +38,10 @@ interface EditorTemplateTagsProps {
  * Editor rich-text (react-quill, mesma lib/toolbar do RichTextEditor do jotaCaixa) com
  * toggle pra HTML puro (modo 'texto' aqui é sempre textarea simples -- Quill só entra em
  * jogo quando tipoConteudo='html', que é o default em modelos novos). "Inserir tag" e
- * "Inserir bloco" (cláusula reutilizável, ver blocos_contrato) sempre no cursor -- no
- * Quill via clipboard.dangerouslyPasteHTML (preserva formatação do bloco), no textarea via
- * selectionStart/selectionEnd (mesmo mecanismo de antes).
+ * "Inserir bloco" (cláusula reutilizável, ver blocos_contrato) sempre no cursor -- ambos
+ * inserem só a TAG ({{TAG}}/{{BLOCO_<id>}}), nunca o valor/conteúdo final, resolvido de
+ * novo a cada geração (ver resolverTagsDeBlocos no backend). No Quill via
+ * clipboard.dangerouslyPasteHTML, no textarea via selectionStart/selectionEnd.
  */
 export default function EditorTemplateTags({
   conteudo,
@@ -114,17 +118,24 @@ export default function EditorTemplateTags({
     );
   }
 
+  // Insere a TAG do bloco (`{{BLOCO_<id>}}`), nunca o conteúdo em si -- resolvida de novo
+  // a cada geração/pré-visualização (ver resolverTagsDeBlocos no backend), então editar o
+  // bloco depois muda o texto em todo modelo que usa essa tag, sem reabrir e colar de novo.
   function inserirBlocosSelecionados() {
     if (blocosSelecionados.length === 0) return;
-    // Espaço de uma linha em branco entre cada bloco, na ordem em que foram marcados.
     const separador = usaQuill ? '<p><br></p>' : '\n\n';
-    const conteudoCombinado = blocosSelecionados
-      .map((id) => blocos.find((b) => b.id === id)?.conteudo ?? '')
-      .join(separador);
-    if (usaQuill) inserirNoQuill(conteudoCombinado);
-    else inserirNoTextarea(conteudoCombinado);
+    const tagsCombinadas = blocosSelecionados.map((id) => `{{${tagDeBloco(id)}}}`).join(separador);
+    if (usaQuill) inserirNoQuill(tagsCombinadas);
+    else inserirNoTextarea(tagsCombinadas);
     setBlocosSelecionados([]);
   }
+
+  // Pré-visualização ao lado do editor -- só resolve {{BLOCO_<id>}} (o resto das tags,
+  // tipo {{CLIENTE_NOME}}, não tem dado nenhum ainda na hora de montar o MODELO, fica
+  // literal mesmo, igual renderizarTags já faz com qualquer tag sem valor). Objetivo é só
+  // ajudar a compor o modelo vendo o texto real do bloco, não simular um contrato inteiro.
+  const tagsBlocos = useMemo(() => Object.fromEntries(blocos.map((bloco) => [tagDeBloco(bloco.id), bloco.conteudo])), [blocos]);
+  const conteudoPreview = useMemo(() => renderizarTags(conteudo, tagsBlocos), [conteudo, tagsBlocos]);
 
   return (
     <div className="space-y-2">
@@ -226,29 +237,46 @@ export default function EditorTemplateTags({
         </div>
       </div>
 
-      {usaQuill ? (
-        <ReactQuill
-          ref={quillRef}
-          theme="snow"
-          value={conteudo}
-          onChange={onConteudoChange}
-          modules={modules}
-          placeholder="Contrato entre {{EMPRESA_RAZAO_SOCIAL}} e {{CLIENTE_NOME}}..."
-        />
-      ) : (
-        <Textarea
-          ref={textareaRef}
-          value={conteudo}
-          onChange={(e) => onConteudoChange(e.target.value)}
-          rows={12}
-          className="font-mono text-sm"
-          placeholder={
-            tipoConteudo === 'html'
-              ? '<p>Contrato entre {{EMPRESA_RAZAO_SOCIAL}} e {{CLIENTE_NOME}}...</p>'
-              : 'Contrato entre {{EMPRESA_RAZAO_SOCIAL}} e {{CLIENTE_NOME}}...'
-          }
-        />
-      )}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div>
+          {usaQuill ? (
+            <ReactQuill
+              ref={quillRef}
+              theme="snow"
+              value={conteudo}
+              onChange={onConteudoChange}
+              modules={modules}
+              placeholder="Contrato entre {{EMPRESA_RAZAO_SOCIAL}} e {{CLIENTE_NOME}}..."
+            />
+          ) : (
+            <Textarea
+              ref={textareaRef}
+              value={conteudo}
+              onChange={(e) => onConteudoChange(e.target.value)}
+              rows={12}
+              className="font-mono text-sm"
+              placeholder={
+                tipoConteudo === 'html'
+                  ? '<p>Contrato entre {{EMPRESA_RAZAO_SOCIAL}} e {{CLIENTE_NOME}}...</p>'
+                  : 'Contrato entre {{EMPRESA_RAZAO_SOCIAL}} e {{CLIENTE_NOME}}...'
+              }
+            />
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">
+            Pré-visualização -- blocos já resolvidos, demais tags ficam como estão (só existem dado de verdade na hora de gerar)
+          </Label>
+          <div className="h-full max-h-[320px] min-h-[200px] overflow-y-auto rounded-md border bg-muted/30 p-3 text-sm">
+            {tipoConteudo === 'html' ? (
+              <div className="whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(conteudoPreview) }} />
+            ) : (
+              <p className="whitespace-pre-wrap font-mono text-xs">{conteudoPreview}</p>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
