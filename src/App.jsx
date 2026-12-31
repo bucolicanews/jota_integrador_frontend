@@ -86,6 +86,7 @@ const AgentesIaConfiguracaoLlm = lazy(() => import('./paginas/agentes-ia-configu
 const ComprovantesPendentes = lazy(() => import('./paginas/comprovantes-pendentes'));
 const ContratoBlocos = lazy(() => import('./pages/ContratoBlocos'));
 const AssinarContrato = lazy(() => import('./pages/AssinarContrato'));
+const PagarLink = lazy(() => import('./pages/PagarLink'));
 const DocumentosSocietarios = lazy(() => import('./pages/DocumentosSocietarios'));
 const DocumentosSocietariosModelos = lazy(() => import('./pages/DocumentosSocietariosModelos'));
 const DocumentosSocietariosBlocos = lazy(() => import('./pages/DocumentosSocietariosBlocos'));
@@ -946,6 +947,8 @@ export default function App() {
         />
         {/* Pública de propósito -- cliente final assina sem login, sem RotaProtegida nem RotaPublica. */}
         <Route path="/assinar-contrato/:token" element={<AssinarContrato />} />
+        {/* Pública de propósito -- cliente final escolhe PIX/cartão e paga sem login, sem RotaProtegida nem RotaPublica. */}
+        <Route path="/pagar/:token" element={<PagarLink />} />
         {/* Qualquer rota não mapeada (ex: link antigo salvo no navegador) volta pro início em vez de dar tela branca. */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -59,6 +59,9 @@ export default function FormularioCheckoutPagbank({
   onVerificarPix = null,
   onPixConfirmado = null,
   intervaloVerificacaoPixMs = 4000,
+  // Override pra contexto público (sem login, ex: /pagar/:token) -- default busca a
+  // chave via rota autenticada (/pagbank/chave-publica-cartao), que exige sessão.
+  obterChavePublica = obterChavePublicaCartao,
 }) {
   const [metodo, setMetodo] = useState('pix');
   const [sdkPronto, setSdkPronto] = useState(Boolean(window.PagSeguro));
@@ -125,7 +128,7 @@ export default function FormularioCheckoutPagbank({
 
     setCriptografando(true);
     try {
-      const { publicKey } = await obterChavePublicaCartao();
+      const { publicKey } = await obterChavePublica();
       const resultadoCripto = window.PagSeguro.encryptCard({
         publicKey,
         holder: dados.titular,

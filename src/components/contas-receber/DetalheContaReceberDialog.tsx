@@ -132,7 +132,7 @@ export default function DetalheContaReceberDialog({ empresaId, contaId, contasCa
     setGerandoLink(true);
     setErroLink(null);
     try {
-      await gerarLinkPagamento(empresaId, parcelaParaLink.id, { metodo: 'pix' });
+      await gerarLinkPagamento(empresaId, parcelaParaLink.id);
       showSuccess('Link de pagamento gerado.');
       carregarLinks(parcelaParaLink.id);
     } catch (erro: any) {
@@ -142,9 +142,9 @@ export default function DetalheContaReceberDialog({ empresaId, contaId, contasCa
     }
   }
 
-  function copiarPix(codigo: string) {
-    navigator.clipboard.writeText(codigo);
-    showSuccess('Código PIX copiado.');
+  function copiarLink(tokenPagamento: string) {
+    navigator.clipboard.writeText(`${window.location.origin}/pagar/${tokenPagamento}`);
+    showSuccess('Link copiado.');
   }
 
   function abrirHistorico(parcela: any) {
@@ -439,16 +439,13 @@ export default function DetalheContaReceberDialog({ empresaId, contaId, contasCa
                         {link.status === 'pago' ? 'Pago' : link.status === 'falhou' ? 'Falhou' : 'Pendente'}
                       </Badge>
                     </div>
-                    {link.status === 'pendente' && link.pixCode && (
-                      <>
-                        {link.pixQrUrl && <img src={link.pixQrUrl} alt="QR Code PIX" className="h-32 w-32" />}
-                        <div className="flex items-center gap-2">
-                          <Input readOnly value={link.pixCode} className="h-8 font-mono text-xs" />
-                          <Button size="sm" variant="ghost" className="h-8" onClick={() => copiarPix(link.pixCode)}>
-                            <Copy className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </>
+                    {link.status === 'pendente' && (
+                      <div className="flex items-center gap-2">
+                        <Input readOnly value={`${window.location.origin}/pagar/${link.tokenPagamento}`} className="h-8 text-xs" />
+                        <Button size="sm" variant="ghost" className="h-8" onClick={() => copiarLink(link.tokenPagamento)}>
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -457,7 +454,7 @@ export default function DetalheContaReceberDialog({ empresaId, contaId, contasCa
 
             <Button className="w-full" onClick={aoGerarLink} disabled={gerandoLink}>
               {gerandoLink && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Gerar novo link (PIX)
+              Gerar link de pagamento
             </Button>
           </div>
         </DialogContent>
