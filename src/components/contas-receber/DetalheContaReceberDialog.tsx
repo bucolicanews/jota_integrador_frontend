@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Loader2, BadgeDollarSign, Undo2, XCircle, History, Link2, Copy, FileStack } from 'lucide-react';
+import { Loader2, BadgeDollarSign, Undo2, XCircle, History, Link2, Copy, FileStack, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   obterContaReceber,
@@ -17,6 +17,7 @@ import {
   listarRecebimentosDaParcela,
   estornarRecebimento,
   cancelarContaReceber,
+  excluirContaReceber,
 } from '../../servicos/contasAReceber';
 import { gerarLinkPagamento, listarLinksPagamento } from '../../servicos/pagamentosParcela';
 import { showError, showSuccess } from '../../utils/toast';
@@ -65,6 +66,7 @@ export default function DetalheContaReceberDialog({ empresaId, contaId, contasCa
   const [estornando, setEstornando] = useState<string | null>(null);
 
   const [cancelando, setCancelando] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
 
   const [parcelaParaLink, setParcelaParaLink] = useState<any | null>(null);
   const [linksDaParcela, setLinksDaParcela] = useState<any[]>([]);
@@ -188,6 +190,21 @@ export default function DetalheContaReceberDialog({ empresaId, contaId, contasCa
       showError(erro.message ?? 'Não foi possível cancelar a conta');
     } finally {
       setCancelando(false);
+    }
+  }
+
+  async function aoExcluirConta() {
+    if (!contaId) return;
+    setExcluindo(true);
+    try {
+      await excluirContaReceber(empresaId, contaId);
+      showSuccess('Conta a receber excluída.');
+      onOpenChange(false);
+      onMudou();
+    } catch (erro: any) {
+      showError(erro.message ?? 'Não foi possível excluir a conta');
+    } finally {
+      setExcluindo(false);
     }
   }
 
@@ -328,6 +345,26 @@ export default function DetalheContaReceberDialog({ empresaId, contaId, contasCa
               )}
               {conta.valorRecebido > 0 && conta.status !== 'cancelada' && (
                 <p className="text-xs text-muted-foreground">Estorne todos os recebimentos antes de cancelar esta conta.</p>
+              )}
+
+              {conta.status === 'cancelada' && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="sm" disabled={excluindo}>
+                      <Trash2 className="mr-2 h-4 w-4" /> Excluir conta
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Excluir esta conta a receber?</AlertDialogTitle>
+                      <AlertDialogDescription>Remove a conta e as parcelas permanentemente. Essa ação não pode ser desfeita.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Voltar</AlertDialogCancel>
+                      <AlertDialogAction onClick={aoExcluirConta}>{excluindo ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar exclusão'}</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               )}
             </div>
           ) : null}
