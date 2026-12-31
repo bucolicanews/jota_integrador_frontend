@@ -39,6 +39,7 @@ function TabelaContratos({ contratos, aoAbrir }: { contratos: any[]; aoAbrir: (i
       <TableHeader>
         <TableRow>
           <TableHead>Título</TableHead>
+          <TableHead>Cliente</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="text-right">Valor</TableHead>
           <TableHead className="w-[140px]">Criado em</TableHead>
@@ -47,7 +48,7 @@ function TabelaContratos({ contratos, aoAbrir }: { contratos: any[]; aoAbrir: (i
       <TableBody>
         {contratos.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+            <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
               Nenhum contrato aqui.
             </TableCell>
           </TableRow>
@@ -57,6 +58,7 @@ function TabelaContratos({ contratos, aoAbrir }: { contratos: any[]; aoAbrir: (i
             return (
               <TableRow key={c.id} className="cursor-pointer" onClick={() => aoAbrir(c.id)}>
                 <TableCell className="font-medium">{c.titulo}</TableCell>
+                <TableCell className="text-muted-foreground">{c.clienteNome ?? c.empresaContraparteNome ?? '—'}</TableCell>
                 <TableCell>
                   <Badge variant={badge.variant}>{badge.label}</Badge>
                 </TableCell>
